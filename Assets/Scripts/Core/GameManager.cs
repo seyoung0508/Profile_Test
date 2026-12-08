@@ -68,6 +68,8 @@ namespace ProfileTest
         void Awake()
         {
             I = this;
+            Time.timeScale = 1f;          // 일시정지 상태에서 씬을 다시 불러와도 정상 속도로
+            AudioListener.pause = false;
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = -1;
             SavePhysicsSettings();
@@ -178,8 +180,22 @@ namespace ProfileTest
 
         // ------------------------------------------------------------------ state
 
+        float pausedTimeScale = 1f;
+
         void SetState(State s)
         {
+            // 일시정지: 게임 시간과 소리를 멈추고, 풀 때 원래 속도로 되돌린다
+            if (s == State.Paused && CurrentState != State.Paused)
+            {
+                pausedTimeScale = Time.timeScale > 0f ? Time.timeScale : 1f;
+                Time.timeScale = 0f;
+                AudioListener.pause = true;
+            }
+            else if (s != State.Paused && CurrentState == State.Paused)
+            {
+                Time.timeScale = pausedTimeScale;
+                AudioListener.pause = false;
+            }
             CurrentState = s;
             bool locked = s == State.Playing;
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
@@ -221,6 +237,7 @@ namespace ProfileTest
                     break;
                 case State.Playing:
                     if (LevelUpUI.Choosing) break;   // 강화 선택 창: 게임 정지 + 커서 풀림 (일시정지로 넘기지 않음)
+                    if (PhotonCannon.InCinematic) break; // 광자포 컷신 중에는 일시정지 안 함 (컷신이 시간을 따로 멈춰 둠)
                     if (GameInput.EscapeDown) { SetState(State.Paused); break; }
                     // 에디터에서 Esc 등으로 커서 잠금이 풀린 경우
                     if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused) SetState(State.Paused);
