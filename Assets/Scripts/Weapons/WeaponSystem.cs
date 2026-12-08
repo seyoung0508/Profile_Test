@@ -50,7 +50,7 @@ namespace ProfileTest
         float kick, swayX, swayY, bobT;
         static readonly Vector3 HolderBase = new Vector3(0.19f, -0.2f, 0.32f);
 
-        readonly RaycastHit[] hitBuffer = new RaycastHit[32];
+        readonly RaycastHit[] hitBuffer = new RaycastHit[64];   // 관통 강화로 여러 마리를 꿰뚫음
 
         public void Init(PlayerController owner)
         {
@@ -256,13 +256,13 @@ namespace ProfileTest
                 if (!enemy.Alive || enemy == lastEnemy) return false;
                 lastEnemy = enemy;
                 bool head = enemy.IsHeadshot(h.point);
-                int baseDmg = Mathf.RoundToInt(def.Damage * ComboSystem.Damage * PlayerStatus.DamageFactor);   // 콤보 버프 / 독(-30%)
-                int dmg = head ? baseDmg * 2 : baseDmg;
-                bool killed = enemy.TakeDamage(dmg, h.point, dir);
+                // 콤보 버프 / 독 / 공격력 강화 / 치명타 / 방어력 / 데미지 숫자 / 흡혈은 Combat 에서
+                Combat.Hit(enemy, def.Damage, h.point, dir, head);
                 FxManager.I?.Impact(h.point, -dir, true);
-                Hud.I?.HitMarker(killed, head);
                 end = h.point;
-                if (def.Pierce && ++pierced < 4) return false;
+                // 관통: 무기 기본(저격형 3) + 관통 강화 단계만큼 뒤의 적까지
+                int maxPierce = (def.Pierce ? 3 : 0) + (PlayerLevel.I != null ? PlayerLevel.I.ExtraPierce : 0);
+                if (pierced < maxPierce) { pierced++; return false; }
                 return true;
             }
 

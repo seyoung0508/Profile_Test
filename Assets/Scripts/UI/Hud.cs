@@ -156,7 +156,7 @@ namespace ProfileTest
             // 상태이상 목록 (무기 이름 위)
             statusText = MakeText("Status", root, 24, TextAnchor.LowerLeft, Vector2.zero, new Vector2(40, 158), new Vector2(900, 40));
 
-            killsText = MakeText("Kills", root, 24, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(30, -24), new Vector2(600, 80));
+            killsText = MakeText("Kills", root, 24, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(30, -60), new Vector2(600, 80));   // 위에는 레벨/경험치 (LevelUpUI)
             perfText = MakeText("Perf", root, 18, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-20, -20), new Vector2(520, 200));
             optText = MakeText("Opt", root, 17, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-20, -200), new Vector2(520, 260));
 
@@ -232,10 +232,12 @@ namespace ProfileTest
             var c = msgText.color; c.a = 1f; msgText.color = c;
         }
 
-        public void HitMarker(bool kill, bool headshot)
+        public static readonly Color CritPurple = new Color(0.72f, 0.3f, 1f);
+
+        public void HitMarker(bool kill, bool headshot, bool crit = false)
         {
             hitUntil = Time.time + (kill ? 0.35f : 0.18f);
-            hitColor = kill ? new Color(1f, 0.25f, 0.2f) : headshot ? Yellow : Color.white;
+            hitColor = kill ? new Color(1f, 0.25f, 0.2f) : crit ? CritPurple : headshot ? Yellow : Color.white;
             AudioManager.I?.Play("SFX_HitMarker", Vector3.zero, kill ? 0.6f : 0.35f, kill ? 0.8f : 1.2f, false);
         }
 
@@ -524,7 +526,8 @@ namespace ProfileTest
         const string Controls =
             "<size=22>SURVIVE 5 MINUTES - KILL THE BOSS - CLEAR 3 STAGES\n" +
             "Kill without getting hit: every 30 COMBO = ATK / FIRE RATE / MOVE SPEED UP, max Lv.5 (resets when hit)\n" +
-            "Hearts drop from monsters (5%): +25 HP      Monsters get stronger every minute (HP +25% / ATK +15%)\n" +
+            "Hearts drop from monsters (5%): +25 HP      Monsters get stronger every minute (HP +45% / ATK +15%)\n" +
+            "XP GEMS level you up: pick 1 of 5 upgrades (ATK / PIERCE / LIFESTEAL / CRIT CHANCE / CRIT DAMAGE, max Lv.10 each)\n" +
             "Watch the red / purple ground markers: boss attacks land there\n\n" +
             "WASD move   SPACE jump   SHIFT sprint   MOUSE aim   LMB fire   R reload\n" +
             "1 rifle   2 magnum   3 grenade   G quick grenade   ESC pause\n" +

@@ -22,7 +22,8 @@ namespace ProfileTest
 
         public State CurrentState { get; private set; } = State.Title;
         /// <summary>조작 가능 여부: 스테이지 전환 / 스턴 / 광자포 컷신 중에는 불가</summary>
-        public bool InputEnabled => CurrentState == State.Playing && !transitioning && !PlayerStatus.Stunned && !PhotonCannon.InCinematic;
+        public bool Transitioning => transitioning;
+        public bool InputEnabled => CurrentState == State.Playing && !transitioning && !PlayerStatus.Stunned && !PhotonCannon.InCinematic && !LevelUpUI.Choosing;
         public bool Benchmark { get; private set; }
 
         // ---- 스테이지 상태 (HUD 가 읽음)
@@ -43,6 +44,7 @@ namespace ProfileTest
         MapProps map;
         EnemyManager enemies;
         ItemManager items;
+        GemManager gems;
         RenderingTuner tuner;
         PlayerController player;
         BossDirector bossDirector;
@@ -84,6 +86,7 @@ namespace ProfileTest
             enemies = systems.AddComponent<EnemyManager>();
             enemies.Killed += OnEnemyKilled;
             items = systems.AddComponent<ItemManager>();
+            gems = systems.AddComponent<GemManager>();
             hazards = systems.AddComponent<Hazards>();
             bossDirector = systems.AddComponent<BossDirector>();
 
@@ -92,6 +95,8 @@ namespace ProfileTest
             player = PlayerController.Create(spawn, yaw);
 
             systems.AddComponent<Hud>();
+            systems.AddComponent<DamageNumbers>();
+            systems.AddComponent<LevelUpUI>();
 
             Opt.Changed += ApplyGlobalOptimization;
             ApplyGlobalOptimization();
@@ -193,6 +198,7 @@ namespace ProfileTest
                         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                     break;
                 case State.Playing:
+                    if (LevelUpUI.Choosing) break;   // 강화 선택 창: 게임 정지 + 커서 풀림 (일시정지로 넘기지 않음)
                     if (GameInput.EscapeDown) { SetState(State.Paused); break; }
                     // 에디터에서 Esc 등으로 커서 잠금이 풀린 경우
                     if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused) SetState(State.Paused);
@@ -315,6 +321,7 @@ namespace ProfileTest
             hazards.ClearAll();
             player.Status.ClearAll();
             enemies.DismissAll();
+            gems.VacuumAll();   // 맵에 남은 경험치 보석이 모두 빨려 들어옴
             player.Health.HealFull();
             bool last = StageIndex >= StageDefs.All.Length - 1;
             AudioManager.I?.Play("SFX_StageClear", player.transform.position, 0.9f, 1f, false);
@@ -345,8 +352,10 @@ namespace ProfileTest
 
             enemies.DespawnAll();
             items.DespawnAll();
+            gems.CollectAll();   // 못 주운 경험치 보석은 모두 지급 (레벨업 창은 페이드가 끝난 뒤에 열림)
             hazards.ClearAll();
             player.Status.ClearAll();
+            DamageNumbers.I?.ClearAll();
             var old = map;
             map = MapFor(next);
             if (old != map)
@@ -372,7 +381,7 @@ namespace ProfileTest
         Enemy SpawnOne(EnemyDef def, bool farFromPlayer)
         {
             Vector3 p = PickSpawnPoint(farFromPlayer);
-            return enemies.Spawn(def, p, SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number));
+            return enemies.Spawn(def, p, SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number), SpawnCurve.ArmorBonus(Stage.Number));
         }
 
         float hordeAngle, hordeIndex;
@@ -421,7 +430,7 @@ namespace ProfileTest
             float dist = 26f + (hordeIndex % 3f) * 2.5f;
             Vector3 p = ClampToArena(player.transform.position + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * dist);
             enemies.Spawn(SpawnCurve.Pick(StageTime, StageIndex), p,
-                SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number));
+                SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number), SpawnCurve.ArmorBonus(Stage.Number));
         }
 
         void OnEnemyKilled(Enemy e)
@@ -456,6 +465,7 @@ namespace ProfileTest
             Benchmark = true;
             enemies.DespawnAll();
             items.DespawnAll();
+            gems.DespawnAll();
             bossDirector.End();
             hazards.ClearAll();
             player.Status.ClearAll();

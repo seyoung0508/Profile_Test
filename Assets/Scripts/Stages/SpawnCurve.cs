@@ -7,7 +7,8 @@ namespace ProfileTest
     ///   동시 최대  M(t) = 30 · e^(k·t)       (30 → 1분 61 → 2분 122 → 3분 246 → 4분 497 → 5분 1000 마리)
     ///   보충 속도  r(t) = 2 · e^(k2·t)       (2/s → 60/s)
     ///   포위 웨이브: 1:30 / 2:30 / 3:30 / 4:30 에 플레이어를 원형으로 둘러싸는 무리 (60 / 120 / 200 / 300)
-    ///   1분마다 강화  체력 ×(1 + 0.25·분),  공격력 ×(1 + 0.15·분)   (스테이지마다 추가 배율)
+    ///   1분마다 강화  체력 ×(1 + 0.45·분),  공격력 ×(1 + 0.15·분)
+    ///   스테이지 배율  체력 ×1 / ×2 / ×3,  공격력 ×1 / ×1.2 / ×1.4,  방어력 +0 / +8 / +16 (레벨업 강화에 맞춘 값)
     /// 몬스터는 맵 가장자리가 아니라 플레이어 주변 22~38m (주로 시야 밖)에서 나타난다.
     /// </summary>
     public static class SpawnCurve
@@ -29,7 +30,9 @@ namespace ProfileTest
         public static readonly float[] HordeTimes = { 90f, 150f, 210f, 270f };
         public static readonly int[] HordeSizes = { 60, 120, 200, 300 };
 
-        public const float HpPerMinute = 0.25f;
+        public const float HpPerMinute = 0.45f;
+        public const float HpPerStage = 1.0f;
+        public const int ArmorPerStage = 8;
         public const float DamagePerMinute = 0.15f;
 
         static readonly float K = Mathf.Log((float)EndMaxAlive / StartMaxAlive) / StageSeconds;   // 약 60초마다 2배
@@ -44,7 +47,10 @@ namespace ProfileTest
         /// <summary>경과한 분 (0 ~ 5). 1분마다 몬스터 강화 단계가 오른다</summary>
         public static int Minute(float t) => Mathf.Clamp(Mathf.FloorToInt(t / 60f), 0, 5);
 
-        public static float HpMultiplier(float t, int stage) => (1f + HpPerMinute * Minute(t)) * (1f + 0.3f * (stage - 1));
+        public static float HpMultiplier(float t, int stage) => (1f + HpPerMinute * Minute(t)) * (1f + HpPerStage * (stage - 1));
+
+        /// <summary>일반 몬스터 방어력 추가치 (보스/소환수 제외)</summary>
+        public static int ArmorBonus(int stage) => ArmorPerStage * (stage - 1);
         public static float DamageMultiplier(float t, int stage) => (1f + DamagePerMinute * Minute(t)) * (1f + 0.2f * (stage - 1));
 
         /// <summary>스테이지(맵) 컨셉에 맞는 일반 몬스터 구성</summary>

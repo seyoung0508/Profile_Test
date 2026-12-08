@@ -85,9 +85,8 @@ namespace ProfileTest
         {
             float dist = Vector3.Distance(enemy.transform.position, center);
             float k = Mathf.Clamp01(1f - dist / Radius);
-            int dmg = Mathf.RoundToInt(Damage * (0.35f + 0.65f * k) * ComboSystem.Damage * PlayerStatus.DamageFactor);
-            bool killed = enemy.TakeDamage(dmg, enemy.transform.position + Vector3.up, (enemy.transform.position - center).normalized);
-            Hud.I?.HitMarker(killed, false);
+            Vector3 p = enemy.transform.position + Vector3.up * enemy.Def.Height * enemy.Def.Scale * 0.6f;
+            Combat.Hit(enemy, Damage * (0.35f + 0.65f * k), p, (enemy.transform.position - center).normalized);
         }
     }
 }

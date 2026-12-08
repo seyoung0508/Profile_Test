@@ -27,6 +27,8 @@ namespace ProfileTest
         public float LastDamageTime { get; private set; } = -100f;
         /// <summary>이번 스폰의 공격력 (1분마다 증가하는 배율 적용)</summary>
         public int Damage { get; private set; }
+        /// <summary>방어력: 받는 피해 × 100 / (100 + 방어력)  (Combat 에서 적용)</summary>
+        public int Armor { get; private set; }
         /// <summary>보스 패턴 실행 중: 일반 추적/공격 AI 정지 (BossDirector 가 직접 움직임)</summary>
         public bool Controlled { get; private set; }
         public NavMeshAgent Agent => agent;
@@ -145,13 +147,14 @@ namespace ProfileTest
             if (mgr != null) mgr.UnregisterAll(this);
         }
 
-        public void Spawn(Vector3 position, float hpMultiplier, float damageMultiplier = 1f)
+        public void Spawn(Vector3 position, float hpMultiplier, float damageMultiplier = 1f, int armorBonus = 0)
         {
             transform.position = position;
             Alive = true;
             Controlled = false;
             MaxHp = Hp = Mathf.Max(1, Mathf.RoundToInt(Def.Hp * hpMultiplier));
             Damage = Mathf.Max(1, Mathf.RoundToInt(Def.Damage * damageMultiplier));
+            Armor = Def.Armor + (Def.IsBoss || Def.Summoned ? 0 : armorBonus);
             LastDamageTime = -100f;
             currentAnim = 0;
             attackReadyAt = Time.time + 0.6f;

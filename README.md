@@ -58,14 +58,15 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 | B | (테스트용) 한 번 누르면 보스까지 시간 건너뛰기, 보스가 있을 때 누르면 보스 처치 |
 
 ### HUD
-- 화면 중앙: 크로스헤어(사격하거나 움직이면 벌어짐)와 히트마커(헤드샷은 노란색, 킬은 빨간색)
+- 화면 중앙: 크로스헤어(사격하거나 움직이면 벌어짐)와 히트마커(헤드샷은 노란색, 치명타는 보라색, 킬은 빨간색)
 - **좌측 하단**: 무기 이름과 **탄약 `50 / 무한`** (탄창 / 예비탄), 그 위에 **상태이상** `[출혈 3.2s] -2 HP/s  [젖음 4.0s] 이동 -30%`
 - **그 오른쪽**: **체력 `89 / 100`**
 - 하단 중앙: **EX 게이지** `EX PHOTON CANNON 37 / 50` (가득 차면 깜빡이며 `[Q]` 표시)
 - 우측 하단: 슬롯 `[1] 주무기 [2] 보조무기 [3] 수류탄 xN`
 - 상단 중앙: `STAGE 1 WASTELAND  ALIVE 537`, **`남은시간 04:59`** (5분 제한, 0이 되면 보스 등장), 보스 등장 후에는 **보스 이름과 체력바**, 보스 패턴 **경고문**(붉은 띠)
 - 한글 표시는 `Assets/Resources/Fonts/NanumGothicBold_KR.ttf`(나눔고딕 서브셋, OFL)를 씁니다. 없으면 OS 한글 폰트로 대체합니다.
-- 좌측 상단: 킬 수, 최고 콤보
+- **맨 위 가장자리**: 경험치 바, 그 아래 좌측 상단에 **`Lv 7  123 / 260 XP`**, 그 아래 킬 수와 최고 콤보
+- 화면 곳곳: **데미지 숫자** (일반: 회색~검정, 치명타: 보라색 + `CRITICAL!`)
 - 우측 중앙: **콤보 숫자**와 버프 단계 `BUFF Lv.2  ATK +30%  RATE +20%  MOVE +12%`
 - 우측 상단: FPS, Main Thread ms, GC Alloc/frame, Batches/Draw Calls/SetPass, 메모리, 최적화 토글 상태
 
@@ -82,7 +83,7 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
   - 보충 속도: `r(t) = 2 · e^(k2·t)` 마리/초. 2마리/초에서 5분에 60마리/초가 됩니다.
   - **포위 웨이브**: 1:30 / 2:30 / 3:30 / 4:30에 `몬스터 무리가 사방에서 몰려옵니다!!` 경고와 함께 60 / 120 / 200 / 300마리가 플레이어를 원형으로 둘러싸고 나타납니다(전체 상한 1300마리).
   - 몬스터는 맵 가장자리가 아니라 **플레이어 주변 22~38m**, 주로 시야 밖에서 나타납니다. 한 프레임에 최대 20마리씩 소환해 Instantiate 스파이크를 줄입니다.
-  - **1분마다 몬스터가 강해집니다**: 체력 `×(1 + 0.25·분)`, 공격력 `×(1 + 0.15·분)`. 매분 화면에 알림이 뜹니다. 스테이지가 올라가면 체력 +30%, 공격력 +20%씩 추가됩니다.
+  - **1분마다 몬스터가 강해집니다**: 체력 `×(1 + 0.45·분)`, 공격력 `×(1 + 0.15·분)`. 매분 화면에 알림이 뜹니다. 스테이지 배율은 체력 ×1 / ×2 / ×3, 공격력 ×1 / ×1.2 / ×1.4, 방어력 +0 / +8 / +16입니다.
   - 모든 몬스터는 소환되자마자 NavMesh로 **플레이어를 추적**합니다(경로 갱신은 `EnemyManager`가 프레임마다 나눠서 처리).
 - 남은시간이 **00:00**이 되면 경고와 함께 보스가 등장합니다. 보스전 중에도 잡몹은 최대 250마리까지 초당 12마리씩 계속 나옵니다.
 - 보스를 처치하면 남은 몬스터가 모두 쓰러지고, 체력이 가득 찬 뒤 6초 후 다음 스테이지로 이동합니다(페이드 전환, 탄약과 수류탄 보충).
@@ -103,6 +104,32 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
   - 단계가 오르면 한 번에 터져 나오고, 콤보가 끊기면 서서히 꺼집니다. 광자포 컷신에서도 캐릭터 뒤로 같은 색 오로라가 타오릅니다.
   - Profiler 마커: `PT.ComboAura.Update`
 - **피해를 한 번이라도 입으면 콤보와 버프가 모두 초기화**됩니다.
+
+### 레벨업과 강화 (`Assets/Scripts/Player/PlayerLevel.cs`, `UI/LevelUpUI.cs`)
+- 몬스터를 잡으면 **경험치 보석**이 튀어나옵니다. 가까이 가면(4m) 빨려 들어와 경험치가 됩니다(`Items/GemManager.cs`).
+  - 보석 색: **파랑**(1~4) / **초록**(5~24) / **빨강**(25+). 경험치 = 몬스터별 값 × 스테이지 배율(1 / 1.5 / 2).
+  - 보스는 빨간 보석 25개를 흩뿌리고, 보스를 잡으면 맵에 남은 보석이 전부 빨려 들어옵니다. 스테이지를 넘어갈 때 못 주운 보석도 지급됩니다.
+- 필요 경험치: `need(L) = 12 + 12·(L-1) + 0.8·(L-1)²`. 대략 1스테이지 끝 Lv 12, 2스테이지 끝 Lv 22, 3스테이지 끝 Lv 32를 목표로 잡았습니다.
+- **레벨이 오르면 게임이 멈추고 강화 5개가 모두 뜹니다.** 랜덤이 아니라 항상 5개 전부 중에서 원하는 것을 골라(클릭 또는 1~5 키) **자신만의 레벨업 트리**를 만듭니다. 한 번에 여러 레벨이 오르면 연속으로 고릅니다. 각 강화는 최대 10단계라 전부 올릴 수는 없습니다.
+
+| 강화 | 단계당 | 10단계 |
+|---|---|---|
+| 공격력 | 피해 +12% | +120% |
+| 관통 | 총알이 적 1마리 더 관통 | 10마리 |
+| 생명력 흡수 | 입힌 피해의 0.8% 회복 (초당 상한 3 HP/단계) | 8%, 초당 30 |
+| 치명타 확률 | 기본 5% + 6% | 65% |
+| 치명타 피해 | 기본 150% + 20% | 350% |
+
+- 카드에는 아이콘(코드로 그린 검 / 화살 / 핏방울 / 조준경 / 별), 현재 → 다음 수치, 단계 칸, 설명이 나오고, 아래에 지금까지의 빌드가 표시됩니다.
+- 피해 계산은 `Weapons/Combat.cs` 한 곳에서 합니다: `기본 × 콤보 버프 × 독 × 공격력 강화 × 헤드샷 2배 × 치명타 × 100/(100+방어력)`.
+
+### 데미지 숫자 (`Assets/Scripts/UI/DamageNumbers.cs`)
+- **일반**: 회색 ~ 검정. 피해가 클수록 진해지고 조금 커집니다. 어두운 바닥에서도 보이도록 옅은 테두리를 둘렀습니다.
+- **치명타**: **보라색** 큰 기울임 숫자 + 위에 **`CRITICAL!`** + 뒤에서 터지는 보라색 빛줄기(회전하며 퍼짐) + 처음 0.18초 좌우 떨림 + 맞은 자리의 보라색 불티 + 치명타 효과음 + 보라색 히트마커.
+- 최적화 비교 포인트:
+  - **F2**(Pooling): 끄면 숫자마다 `Instantiate`/`Destroy`
+  - **F6**(GC-free UI): 켜면 숫자 문자열 캐시, 생성 때 한 번만 `text` 설정, 투명도는 `CanvasRenderer.SetAlpha`(메시 재생성 없음), 동시 160개 상한. 끄면 매 프레임 `ToString()`과 `color`를 대입하고 상한이 없습니다(`Unoptimized/DamageNumbers.Legacy.cs`).
+  - Profiler 마커: `PT.DamageNumbers.Update`, `PT.DamageNumbers.Show`, `PT.Combat.Hit`, `PT.Gems.Update`
 
 ### 주무기: 돌격소총 고정
 - 처음부터 끝까지 돌격소총 하나를 씁니다. 무기 강화(건게임) 시스템은 제거했습니다.
@@ -156,7 +183,7 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 | 2 숲 | Ghost (원혼) | Vuena 유령 | 1분 30초부터 |
 | 3 외계 | Crawler (6족 외계 벌레) | 직접 제작 | 등에 빛나는 낭포 |
 | 3 외계 | Spiderling (어린 거미) | 보스 외계 생물 축소 | 빠름, 체력 낮음 |
-| 3 외계 | AlienBrute (성체) | 보스 외계 생물 축소 | 1분 30초부터, 체력 450 |
+| 3 외계 | AlienBrute (성체) | 보스 외계 생물 축소 | 1분 30초부터, 체력 500, 방어력 40 |
 
 새 일반 몬스터 4종(전갈, 늑대, 멧돼지, 크롤러)은 `Tools~/blender/build_monsters.py`로 만들었습니다(리깅, Idle/Walk/Run/Attack/Hit/Death).
 
@@ -187,9 +214,19 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 
 보스와 상태이상 효과음 15종(심장 박동, 헐떡임, 해일, 물 튀김, 가시, 물어뜯기, 포효, 이명, 자폭, 거미줄, 독 기포, 경고음, 컷신 임팩트 등)은 `Tools~/gen_boss_sfx.py`로 생성했습니다. 프로파일러 마커는 `PT.Hazards.Update`입니다.
 
-| 보스 | 체력 |
-|---|---|
-| 선인장 / 산군 / 거미 여왕 | 7000 / 10000 / 14000 |
+| 보스 | 체력 | 방어력 (피해 감소) | 경험치 |
+|---|---|---|---|
+| 선인장 | 30,000 | 30 (23%) | 200 |
+| 산군 | 60,000 | 60 (37.5%) | 300 |
+| 거미 여왕 | 100,000 | 100 (50%) | 400 |
+
+레벨업 강화와 치명타가 생겨서 체력과 방어력을 다시 잡았습니다. 기준은 그 스테이지 끝 무렵의 예상 빌드로 보스전이 약 1분 / 1분 20초 / 1분 40초 걸리는 정도입니다.
+
+**일반 몬스터 밸런스**
+- 체력 / 방어력 / 경험치: 해골 45/0/1, 전갈 60/10/1, 작은 선인장 180/25/4, 좀비 80/5/1, 늑대 55/0/1, 멧돼지 200/30/4, 원혼 65/0/2, 크롤러 90/15/2, 어린 거미 40/0/1, 외계 성체 500/40/6. 보스 소환 미니 선인장은 900/20(보석 없음).
+- 스테이지 배율: 체력 ×1 / ×2 / ×3, 방어력 +0 / +8 / +16, 공격력 ×1 / ×1.2 / ×1.4.
+- 1분마다 체력 +45%, 공격력 +15%.
+- 방어력이 높은 몬스터(멧돼지, 외계 성체, 작은 선인장)는 공격력 강화가 있어야 수월하고, 몰려오는 무리는 관통, 보스는 치명타가 강합니다.
 
 ---
 
@@ -199,11 +236,11 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 
 | 키 | 항목 | OFF (Before) | ON (After) | 주로 보는 툴 |
 |---|---|---|---|---|
-| F2 | Object Pooling | 총알 이펙트, 탄피, 적, 사운드를 매번 `Instantiate`/`Destroy` | `Pool` 재사용 | Profiler, Memory |
+| F2 | Object Pooling | 총알 이펙트, 탄피, 적, 사운드, 데미지 숫자, 경험치 보석을 매번 `Instantiate`/`Destroy` | `Pool` 재사용 | Profiler, Memory |
 | F3 | Cached Lookups | `GetComponentInParent`, `Resources.Load`를 매번 호출 | Dictionary 캐시 | Profiler |
 | F4 | Central Update / AI LOD | 적마다 `Update()` + `FindFirstObjectByType` + `FindObjectsByType` O(n²) + 매 프레임 `SetDestination` | `EnemyManager`가 일괄 Tick하고 경로 갱신을 적마다 0.25초 주기로 분산 | Profiler |
 | F5 | NonAlloc Queries | `RaycastAll` + LINQ `OrderBy`, `OverlapSphere` | `RaycastNonAlloc` + 레이어 마스크, `OverlapSphereNonAlloc` | Profiler (GC.Alloc) |
-| F6 | GC-free UI | 모든 HUD Text를 매 프레임 문자열 연결로 갱신 | 값이 바뀔 때만 `StringBuilder`로 갱신 | Profiler, Memory |
+| F6 | GC-free UI | 모든 HUD Text를 매 프레임 문자열 연결로 갱신, 데미지 숫자도 매 프레임 `ToString()`/`color` 대입 + 개수 무제한 | 값이 바뀔 때만 `StringBuilder`로 갱신, 숫자 문자열 캐시 + `CanvasRenderer.SetAlpha` + 160개 상한 | Profiler, Memory |
 | F7 | Batched Rendering | `renderer.material`로 인스턴스 생성, SRP Batcher OFF, Static Batching 없음 | 공유 머티리얼, SRP Batcher, `StaticBatchingUtility.Combine` | Frame Debugger |
 | F8 | Physics Setup | 모든 레이어 충돌, 적이 동적 RB + 뼈 BoxCollider 12개, 드럼통이 잠들지 않음, Continuous 탄피, 100Hz, autoSyncTransforms | 레이어 매트릭스, Kinematic + 캡슐, 50Hz, 탄피 최대 40개 | Physics Debugger |
 | F9 | Lights & Canvases | 가로등 14개 그림자 + 그림자 거리 150/캐스케이드 4 + 깊이/컬러 텍스처 + 적마다 World Canvas | 그림자 정리, 45/2, 불필요한 텍스처 끔, 체력바 없음 | Frame Debugger, Profiler |
@@ -229,7 +266,7 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 
 ### 4-1. Profiler (Window → Analysis → Profiler)
 1. Play 모드에서 Record를 켜고 F11 벤치마크를 실행합니다.
-2. CPU Usage → **Hierarchy**에서 `PT.EnemyManager.Tick`, `PT.Weapon.Fire`, `PT.Weapon.Raycast`, `PT.Grenade.Explode` 커스텀 마커와 `Enemy.Update`, `GC.Alloc`, `Canvas.SendWillRenderCanvases`, `Physics.Simulate`를 확인합니다.
+2. CPU Usage → **Hierarchy**에서 `PT.EnemyManager.Tick`, `PT.Weapon.Fire`, `PT.Weapon.Raycast`, `PT.Grenade.Explode`, `PT.Combat.Hit`, `PT.DamageNumbers.Update`, `PT.Gems.Update` 커스텀 마커와 `Enemy.Update`, `GC.Alloc`, `Canvas.SendWillRenderCanvases`, `Physics.Simulate`를 확인합니다.
 3. **Timeline** 뷰, Show **GC Alloc** 열 정렬, Call Stacks(GC.Alloc) 스크린샷을 찍습니다.
 4. 상단 **Save** 버튼으로 `.data` 파일을 저장합니다. **300MB 이하**로 맞추려면 300~600프레임만 녹화하세요(Preferences → Analysis → Profiler → Frame count). 저장 전에 필요 없는 모듈(Video, Global Illumination 등)을 꺼도 됩니다.
 5. 같은 방법으로 F1 ON 상태도 저장하고, 두 파일을 **Profile Analyzer**로 비교해도 좋습니다.
@@ -263,13 +300,13 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 Assets/
   Scripts/Core         GameManager(스테이지 진행), Opt(토글), Pool, FxManager, AudioManager, PerfStats, GameInput
   Scripts/Stages       SpawnCurve(지수 스폰 곡선), StageDefs(스테이지/보스 목록)
-  Scripts/Player       PlayerController(이동/점프/시점), PlayerHealth, ComboSystem(콤보 버프), ComboAura(단계별 오로라), PlayerStatus(출혈/젖음/독/스턴/거미줄)
+  Scripts/Player       PlayerController(이동/점프/시점), PlayerHealth, ComboSystem(콤보 버프), ComboAura(단계별 오로라), PlayerLevel(레벨/강화), PlayerStatus(출혈/젖음/독/스턴/거미줄)
   Scripts/Bosses       BossDirector(보스 3종 패턴), Hazards(바닥 경고 표시, 가시, 해일, 거미줄, 독 웅덩이)
-  Scripts/Items        ItemDef, ItemDefs(드랍 테이블), ItemManager(드랍/풀링/획득)
-  Scripts/Weapons      WeaponDefs(돌격소총/매그넘), WeaponSystem(사격), Grenade, ViewModelBuilder, PhotonCannon, PhotonCinematic(클로즈업 컷신)
+  Scripts/Items        ItemDef, ItemDefs(드랍 테이블), ItemManager(드랍/풀링/획득), GemManager(경험치 보석)
+  Scripts/Weapons      WeaponDefs(돌격소총/매그넘), WeaponSystem(사격), Combat(피해 계산/치명타/방어력), Grenade, ViewModelBuilder, PhotonCannon, PhotonCinematic(클로즈업 컷신)
   Scripts/Enemies      Enemy(AI), EnemyManager, EnemyDefs
   Scripts/World        MapProps, RenderingTuner(URP 설정)
-  Scripts/UI           Hud, StatusTextures(상태이상 화면 효과 텍스처)
+  Scripts/UI           Hud, StatusTextures(상태이상 화면 효과 텍스처), DamageNumbers(데미지 숫자), LevelUpUI(경험치 바/강화 선택), UiTextures(카드/아이콘)
   Scripts/Unoptimized  ← 최적화 전 코드 (PT_UNOPTIMIZED 일 때만 컴파일)
   Editor               ProjectSetup(머티리얼/애니메이터), StageBuilder(3개 맵 + NavMesh 생성), OptimizationMenu, PTImportPostprocessor
   Resources/Monsters   Vuena 몬스터 3종 (CC0) + 전갈/늑대/멧돼지/크롤러 + 보스 3종 (직접 제작, 리깅/애니메이션)
@@ -302,5 +339,6 @@ Tools~/                에셋 생성 스크립트 (Unity가 무시하는 폴더)
 - 텍스처와 사운드: `Tools~/gen_assets.py`, `Tools~/gen_stage_assets.py`로 절차적으로 생성한 자체 제작물입니다.
 - 보조무기(매그넘)와 광자포 모델: 코드로 기본 도형을 조립했습니다(`ViewModelBuilder.cs`, `PhotonCannon.cs`).
 - 광자포 이펙트: 자체 셰이더와 코드로 생성한 텍스처입니다. 효과음은 `Tools~/gen_photon_sfx.py`로 생성했습니다.
+- 레벨업 / 경험치 보석 / 치명타 / 강화 선택 효과음은 `Tools~/gen_level_sfx.py`로 생성했습니다. 강화 아이콘과 카드, 치명타 빛줄기는 코드로 그립니다(`UiTextures.cs`).
 - 한글 폰트: **나눔고딕 Bold** (Copyright NAVER Corp.), SIL Open Font License 1.1. 영문/KS X 1001 한글 2350자만 남기도록 fontTools로 서브셋했습니다(`Assets/Resources/Fonts/LICENSE_NanumGothic_OFL.txt`).
 - 보스 패턴 이펙트(경고 표시, 해일, 거미줄, 독 웅덩이, 물방울 화면, 집중선)는 모두 런타임에 코드로 생성한 텍스처와 메시입니다.

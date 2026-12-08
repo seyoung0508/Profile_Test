@@ -21,6 +21,7 @@ namespace ProfileTest
         public WeaponSystem Weapons { get; private set; }
         public PhotonCannon Photon { get; private set; }
         public ComboSystem Combo { get; private set; }
+        public PlayerLevel Level { get; private set; }
         public PlayerStatus Status { get; private set; }
 
         /// <summary>EX 스킬 사용 중 이동/시점 감속 배율</summary>
@@ -78,6 +79,8 @@ namespace ProfileTest
             Health = gameObject.AddComponent<PlayerHealth>();
             Combo = gameObject.AddComponent<ComboSystem>();
             Combo.Init(Health);
+            Level = gameObject.AddComponent<PlayerLevel>();
+            Level.Init(Health);
             Status = gameObject.AddComponent<PlayerStatus>();
             Status.Init(Health);
             Weapons = gameObject.AddComponent<WeaponSystem>();

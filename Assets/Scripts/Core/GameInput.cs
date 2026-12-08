@@ -60,6 +60,12 @@ namespace ProfileTest
         public static bool TabDown => KD(Key.Tab);
         public static bool EnterDown => KD(Key.Enter);
         public static bool FKeyDown(int n) => n >= 1 && n <= 12 && KD(fKeys[n - 1]);
+
+        static readonly Key[] choiceKeys = { Key.Digit1, Key.Digit2, Key.Digit3, Key.Digit4, Key.Digit5 };
+        static readonly Key[] choicePad = { Key.Numpad1, Key.Numpad2, Key.Numpad3, Key.Numpad4, Key.Numpad5 };
+        /// <summary>레벨업 강화 선택 키 (1 ~ 5)</summary>
+        public static bool ChoiceDown(int n) => n >= 1 && n <= 5 && (KD(choiceKeys[n - 1]) || KD(choicePad[n - 1]));
+        public static Vector2 MousePosition { get { var m = Mouse.current; return m == null ? Vector2.zero : m.position.ReadValue(); } }
 #else
         static readonly KeyCode[] fKeys = { KeyCode.F1, KeyCode.F2, KeyCode.F3, KeyCode.F4, KeyCode.F5, KeyCode.F6, KeyCode.F7, KeyCode.F8, KeyCode.F9, KeyCode.F10, KeyCode.F11, KeyCode.F12 };
 
@@ -92,6 +98,10 @@ namespace ProfileTest
         public static bool TabDown => Input.GetKeyDown(KeyCode.Tab);
         public static bool EnterDown => Input.GetKeyDown(KeyCode.Return);
         public static bool FKeyDown(int n) => n >= 1 && n <= 12 && Input.GetKeyDown(fKeys[n - 1]);
+
+        /// <summary>레벨업 강화 선택 키 (1 ~ 5)</summary>
+        public static bool ChoiceDown(int n) => n >= 1 && n <= 5 && (Input.GetKeyDown(KeyCode.Alpha0 + n) || Input.GetKeyDown(KeyCode.Keypad0 + n));
+        public static Vector2 MousePosition => Input.mousePosition;
 #endif
     }
 }
