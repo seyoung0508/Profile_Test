@@ -19,7 +19,12 @@ namespace ProfileTest
 
             if (gm.CurrentState != cState) { cState = gm.CurrentState; RefreshOverlay(gm); }
 
-            if (ws.CurrentSlot == WeaponSystem.SlotGrenade)
+            if (PhotonCannon.I != null && PhotonCannon.I.Active)
+            {
+                weaponNameText.text = "<color=#66ddff>PHOTON CANNON</color>";
+                ammoText.text = "<color=#66ddff>EX</color>";
+            }
+            else if (ws.CurrentSlot == WeaponSystem.SlotGrenade)
             {
                 weaponNameText.text = "GRENADE";
                 ammoText.text = ws.Grenades.ToString() + "<size=30> LEFT</size>";

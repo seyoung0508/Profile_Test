@@ -20,7 +20,11 @@ namespace ProfileTest
         Font font;
         RectTransform root;
         Text weaponNameText, ammoText, hpLabelText, healthText, waveText, killsText, slotsText, msgText, perfText, optText, overlayText;
-        Image vignette, overlayBg;
+        Image vignette, overlayBg, skillTint, skillFlash, exBg, exFill;
+        Text exLabel;
+        float skillTintTarget, flashAlpha;
+        int cCharge = -1;
+        bool cExActive, cExReady;
         RectTransform[] crossBars = new RectTransform[4];
         Image[] hitBars = new Image[4];
         float hitUntil, msgUntil, msgFadeStart, vignetteAlpha;
@@ -68,6 +72,8 @@ namespace ProfileTest
             root = canvasGo.GetComponent<RectTransform>();
 
             vignette = MakeImage("DamageVignette", root, new Color(0.8f, 0f, 0f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            skillTint = MakeImage("SkillTint", root, new Color(0.3f, 0.8f, 1f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            skillFlash = MakeImage("SkillFlash", root, new Color(0.85f, 0.97f, 1f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             // 크로스헤어
             var cross = new GameObject("Crosshair", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -104,6 +110,13 @@ namespace ProfileTest
 
             // 우측 하단: 슬롯
             slotsText = MakeText("Slots", root, 24, TextAnchor.LowerRight, new Vector2(1, 0), new Vector2(-40, 40), new Vector2(720, 40));
+
+            // 하단 중앙: EX 스킬 게이지 (광자포)
+            exLabel = MakeText("ExLabel", root, 22, TextAnchor.LowerCenter, new Vector2(0.5f, 0), new Vector2(0, 58), new Vector2(600, 34));
+            exBg = MakeImage("ExBarBg", root, new Color(0f, 0f, 0f, 0.55f), new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(0, 40), new Vector2(380, 12));
+            exBg.rectTransform.pivot = new Vector2(0.5f, 0f);
+            exFill = MakeImage("ExBarFill", exBg.rectTransform, new Color(0.35f, 0.85f, 1f, 1f), Vector2.zero, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
+            exFill.rectTransform.pivot = new Vector2(0f, 0.5f);
 
             // 상단
             waveText = MakeText("Wave", root, 34, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(900, 50));
@@ -174,6 +187,12 @@ namespace ProfileTest
 
         public void DamageFlash() => vignetteAlpha = 0.45f;
 
+        /// <summary>광자포 사용 중 화면 청색 틴트 (매 프레임 목표값 설정)</summary>
+        public void SkillTint(float alpha) => skillTintTarget = alpha;
+
+        /// <summary>광자포 발사 순간 섬광</summary>
+        public void SkillFlash(float alpha) => flashAlpha = alpha;
+
         public void ToggleStats()
         {
             showStats = !showStats;
@@ -193,6 +212,7 @@ namespace ProfileTest
 
             UpdateCrosshair();
             UpdateEffects();
+            UpdateExGauge();
 
             if (showStats && PerfStats.I != null && !ReferenceEquals(lastPerf, PerfStats.I.Text))
             {
@@ -209,6 +229,20 @@ namespace ProfileTest
             if (gm == null || ws == null || player == null) return;
 
             if (gm.CurrentState != cState) { cState = gm.CurrentState; RefreshOverlay(gm); }
+
+            var photon = PhotonCannon.I;
+            bool exActive = photon != null && photon.Active;
+            if (exActive != cExActive)
+            {
+                cExActive = exActive;
+                cMag = int.MinValue; // 스킬 종료 시 탄약 표시 갱신
+                if (exActive)
+                {
+                    weaponNameText.text = "<color=#66ddff>PHOTON CANNON</color>";
+                    ammoText.text = "<color=#66ddff>EX</color>";
+                }
+            }
+            if (exActive) goto AfterAmmo;
 
             int slot = ws.CurrentSlot;
             bool grenadeSlot = slot == WeaponSystem.SlotGrenade;
@@ -236,6 +270,7 @@ namespace ProfileTest
                 ammoText.color = !grenadeSlot && mag == 0 ? new Color(1f, 0.35f, 0.3f) : Color.white;
             }
 
+            AfterAmmo:
             var h = player.Health;
             if (h.Current != cHp || h.Max != cHpMax)
             {
@@ -268,16 +303,17 @@ namespace ProfileTest
                 killsText.text = sb.ToString();
             }
 
-            if (slot != cSlot || ws.Grenades != cGren || ws.Tier != cSlotsTier)
+            int slotNow = ws.CurrentSlot;
+            if (slotNow != cSlot || ws.Grenades != cGren || ws.Tier != cSlotsTier)
             {
                 cSlotsTier = ws.Tier;
-                cSlot = slot; cGren = ws.Grenades;
+                cSlot = slotNow; cGren = ws.Grenades;
                 sb.Clear();
-                AppendSlot(1, ws.Primary.Def.Name, slot == 0);
+                AppendSlot(1, ws.Primary.Def.Name, slotNow == 0);
                 sb.Append("     ");
-                AppendSlot(2, ws.Secondary.Def.Name, slot == 1);
+                AppendSlot(2, ws.Secondary.Def.Name, slotNow == 1);
                 sb.Append("     ");
-                AppendSlot(3, "GRENADE x" + cGren, slot == 2);
+                AppendSlot(3, "GRENADE x" + cGren, slotNow == 2);
                 slotsText.text = sb.ToString();
             }
         }
@@ -315,7 +351,8 @@ namespace ProfileTest
         const string Controls =
             "<size=22>WASD move   SPACE jump   SHIFT sprint   MOUSE aim   LMB fire   R reload\n" +
             "1 primary   2 secondary   3 grenade   G quick grenade   ESC pause\n\n" +
-            "TAB stats   F1 all optimizations   F2~F10 single toggles   F11 benchmark (30s)   F12 +50 enemies</size>";
+            "Q  EX SKILL: PHOTON CANNON (every 100 kills)\n\n" +
+            "TAB stats   F1 all optimizations   F2~F10 single toggles   F11 benchmark (30s)   F12 +50 enemies   K fill EX (test)</size>";
 
         void RefreshOptText()
         {
@@ -335,6 +372,38 @@ namespace ProfileTest
                   .Append(on ? "<color=#66ff88>ON</color>" : "<color=#ff6655>OFF</color>").Append('\n');
             }
             optText.text = sb.ToString();
+        }
+
+        void UpdateExGauge()
+        {
+            var photon = PhotonCannon.I;
+            if (photon == null) return;
+            int charge = photon.Charge;
+            bool ready = photon.Ready;
+            if (charge != cCharge || ready != cExReady || photon.Active)
+            {
+                cCharge = charge;
+                cExReady = ready;
+                exFill.rectTransform.anchorMax = new Vector2(photon.Active ? 0f : photon.Charge01, 1f);
+                exFill.rectTransform.sizeDelta = Vector2.zero;
+                sb.Clear();
+                if (photon.Active) sb.Append("<color=#66ddff>PHOTON CANNON FIRING</color>");
+                else if (ready) sb.Append("<b>EX READY</b>   PHOTON CANNON   <color=#ffcc44>[Q]</color>");
+                else sb.Append("EX  PHOTON CANNON   ").Append(charge).Append(" / ").Append(PhotonCannon.KillsRequired);
+                exLabel.text = sb.ToString();
+            }
+            if (ready && !photon.Active)
+            {
+                // 준비 완료: 게이지 깜빡임
+                float p = 0.6f + 0.4f * Mathf.Sin(Time.time * 8f);
+                exFill.color = new Color(0.35f * p + 0.3f, 0.85f, 1f, 1f);
+                exLabel.color = new Color(0.6f + 0.4f * p, 0.95f, 1f, 1f);
+            }
+            else if (exLabel.color != Color.white)
+            {
+                exFill.color = new Color(0.35f, 0.85f, 1f, 1f);
+                exLabel.color = Color.white;
+            }
         }
 
         void UpdateCrosshair()
@@ -362,6 +431,15 @@ namespace ProfileTest
             {
                 vignetteAlpha = Mathf.MoveTowards(vignetteAlpha, 0f, Time.deltaTime * 1.2f);
                 vignette.color = new Color(0.8f, 0f, 0f, vignetteAlpha);
+            }
+
+            float tintA = Mathf.MoveTowards(skillTint.color.a, skillTintTarget, Time.deltaTime * 2f);
+            if (tintA > 0f || skillTint.color.a > 0f) skillTint.color = new Color(0.3f, 0.8f, 1f, tintA);
+            skillTintTarget = 0f; // 스킬이 매 프레임 다시 설정
+            if (flashAlpha > 0f || skillFlash.color.a > 0f)
+            {
+                flashAlpha = Mathf.MoveTowards(flashAlpha, 0f, Time.deltaTime * 2.5f);
+                skillFlash.color = new Color(0.85f, 0.97f, 1f, flashAlpha);
             }
 
             if (msgUntil > 0f)

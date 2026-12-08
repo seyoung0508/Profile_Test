@@ -16,8 +16,11 @@ namespace ProfileTest
         int savedCascades;
         bool saved;
 
+        Volume bloomVolume;
+
         void Awake()
         {
+            CreateBloomVolume();
             urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
             if (urp != null)
             {
@@ -47,14 +50,35 @@ namespace ProfileTest
                 {
                     data.requiresDepthTexture = !lights;   // 최적화 전: 필요 없는 깊이/불투명 텍스처 복사
                     data.requiresColorTexture = !lights;
-                    data.renderPostProcessing = false;
+                    data.renderPostProcessing = true;      // Bloom (광자포/가로등 HDR 발광)
                 }
                 cam.farClipPlane = lights ? 160f : 1000f;
             }
         }
 
+        /// <summary>
+        /// 전역 Bloom 볼륨: 임계값 1.0 이상(HDR)인 픽셀만 번지게 해서 광자포 빔/가로등 발광을 강조.
+        /// </summary>
+        void CreateBloomVolume()
+        {
+            var go = new GameObject("PostFX Volume (Bloom)");
+            go.transform.SetParent(transform, false);
+            bloomVolume = go.AddComponent<Volume>();
+            bloomVolume.isGlobal = true;
+            bloomVolume.priority = 10f;
+            var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+            profile.name = "PT_Bloom_Runtime";
+            var bloom = profile.Add<Bloom>(true);
+            bloom.threshold.Override(1.0f);
+            bloom.intensity.Override(1.4f);
+            bloom.scatter.Override(0.65f);
+            bloom.tint.Override(new Color(0.85f, 0.95f, 1f));
+            bloomVolume.sharedProfile = profile;
+        }
+
         void OnDestroy()
         {
+            if (bloomVolume != null && bloomVolume.sharedProfile != null) Destroy(bloomVolume.sharedProfile);
             if (!saved || urp == null) return;
             urp.useSRPBatcher = savedSrpBatcher;
             urp.shadowDistance = savedShadowDistance;

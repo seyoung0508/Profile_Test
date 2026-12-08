@@ -53,6 +53,8 @@ namespace ProfileTest
         public static bool Slot2Down => KD(Key.Digit2);
         public static bool Slot3Down => KD(Key.Digit3);
         public static bool QuickGrenadeDown => KD(Key.G);
+        public static bool SkillDown => KD(Key.Q);
+        public static bool DebugFillDown => KD(Key.K);
         public static bool EscapeDown => KD(Key.Escape);
         public static bool TabDown => KD(Key.Tab);
         public static bool EnterDown => KD(Key.Enter);
@@ -82,6 +84,8 @@ namespace ProfileTest
         public static bool Slot2Down => Input.GetKeyDown(KeyCode.Alpha2);
         public static bool Slot3Down => Input.GetKeyDown(KeyCode.Alpha3);
         public static bool QuickGrenadeDown => Input.GetKeyDown(KeyCode.G);
+        public static bool SkillDown => Input.GetKeyDown(KeyCode.Q);
+        public static bool DebugFillDown => Input.GetKeyDown(KeyCode.K);
         public static bool EscapeDown => Input.GetKeyDown(KeyCode.Escape);
         public static bool TabDown => Input.GetKeyDown(KeyCode.Tab);
         public static bool EnterDown => Input.GetKeyDown(KeyCode.Return);

@@ -19,6 +19,11 @@ namespace ProfileTest
         public Camera Cam { get; private set; }
         public PlayerHealth Health { get; private set; }
         public WeaponSystem Weapons { get; private set; }
+        public PhotonCannon Photon { get; private set; }
+
+        /// <summary>EX 스킬 사용 중 이동/시점 감속 배율</summary>
+        public float MoveMultiplier = 1f;
+        public float LookMultiplier = 1f;
         public float HorizontalSpeed { get; private set; }
         public Vector3 Velocity { get; private set; }
         public bool Grounded { get; private set; }
@@ -71,6 +76,8 @@ namespace ProfileTest
             Health = gameObject.AddComponent<PlayerHealth>();
             Weapons = gameObject.AddComponent<WeaponSystem>();
             Weapons.Init(this);
+            Photon = gameObject.AddComponent<PhotonCannon>();
+            Photon.Init(this);
         }
 
         void OnDestroy()
@@ -98,7 +105,7 @@ namespace ProfileTest
             bool input = gm != null && gm.InputEnabled && !Health.Dead;
 
             // ---- 시점
-            Vector2 look = input ? GameInput.Look * mouseSensitivity : Vector2.zero;
+            Vector2 look = input ? GameInput.Look * (mouseSensitivity * LookMultiplier) : Vector2.zero;
             LastLook = look;
             yaw += look.x;
             pitch = Mathf.Clamp(pitch - look.y, -85f, 85f);
@@ -122,7 +129,7 @@ namespace ProfileTest
             float speed = input && GameInput.SprintHeld && mv.y > 0f ? sprintSpeed : walkSpeed;
             Vector3 wish = (transform.right * mv.x + transform.forward * mv.y);
             if (wish.sqrMagnitude > 1f) wish.Normalize();
-            wish *= speed;
+            wish *= speed * MoveMultiplier;
 
             Grounded = cc.isGrounded;
             if (Grounded && vy < 0f) vy = -2f;

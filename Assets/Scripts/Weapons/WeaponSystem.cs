@@ -38,6 +38,7 @@ namespace ProfileTest
         public float SpreadDegrees { get; private set; }
         public bool InfiniteAmmo;
         public bool AutoFire;   // 벤치마크용 자동 사격
+        public bool Suppressed { get; private set; } // EX 스킬 사용 중 총 사용 불가
 
         public Slot CurrentGun => CurrentSlot == SlotSecondary ? Secondary : Primary;
         public bool IsMaxTier => Tier >= WeaponDefs.PrimaryTiers.Length - 1;
@@ -78,7 +79,7 @@ namespace ProfileTest
 
         void Update()
         {
-            if (player == null) return;
+            if (player == null || Suppressed) return;
             var gm = GameManager.I;
             bool input = gm != null && gm.InputEnabled && !player.Health.Dead;
 
@@ -293,6 +294,20 @@ namespace ProfileTest
             else
             {
                 switchEnd = Time.time + 0.3f;
+            }
+        }
+
+        /// <summary>EX 스킬(광자포) 사용 중에는 총을 내리고 입력을 막는다.</summary>
+        public void SetSuppressed(bool value)
+        {
+            if (Suppressed == value) return;
+            Suppressed = value;
+            reloadEnd = -1f;
+            holder.gameObject.SetActive(!value);
+            if (!value)
+            {
+                if (CurrentSlot == SlotGrenade && Grenades <= 0) Equip(lastGunSlot, true);
+                switchEnd = Time.time + SwitchTime;
             }
         }
 
