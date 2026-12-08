@@ -26,7 +26,7 @@ namespace ProfileTest.EditorTools
         const string GenDir = "Assets/Art/Generated";
         public const float ArenaRadius = GameManager.ArenaRadius; // 보이지 않는 벽 (플레이어/몬스터 이동 한계) = 300m
         /// <summary>맵 생성 규칙이 바뀌면 올린다. 씬이 예전 버전이면 에디터가 자동으로 다시 만든다 (ProjectSetup)</summary>
-        public const int MapVersion = 3;
+        public const int MapVersion = 4;
         public const string MapVersionFile = "Assets/Scenes/Main_MapVersion.txt";
         const float SpawnRadius = ArenaRadius * 0.86f;
         // 예전 맵(반경 58m) 기준으로 적어 둔 배치 반경/개수를 넓어진 맵에 맞게 늘린다.
@@ -144,6 +144,9 @@ namespace ProfileTest.EditorTools
 
             // 비워둘 자리: 맵 한가운데 플레이어 시작점 주변 (보스는 플레이어 앞에 등장)
             c.Occupy(Vector3.zero, SpawnClear);
+            // 몬스터 포탈 자리도 비워 둔다 (스테이지마다 1/2/3개)
+            var portalSpots = PortalLayout.For(number);
+            foreach (var ps in portalSpots) c.Occupy(ps, PortalLayout.ClearRadius);
 
             var playerSpawn = Child(c.Root.transform, "PlayerSpawn");
             playerSpawn.localPosition = new Vector3(0, 0.05f, 0);
@@ -164,6 +167,7 @@ namespace ProfileTest.EditorTools
 
             decorate(c);
             ClearAround(c, Vector3.zero, SpawnClear);   // 모델이 점유 반경보다 커도 시작 지점은 반드시 비어 있게
+            foreach (var ps in portalSpots) ClearAround(c, ps, PortalLayout.ClearRadius);
             BuildArenaWalls(c);
             c.Props.arenaRadius = ArenaRadius;
 

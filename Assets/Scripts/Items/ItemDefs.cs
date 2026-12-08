@@ -22,11 +22,16 @@ namespace ProfileTest
             Model = "HeartPickup",
             DropChance = 0.05f,                 // 몬스터 처치 시 5%
             Scale = 0.55f,
-            LightColor = new Color(1f, 0.25f, 0.35f),
-            LightIntensity = 2.5f,
+            // 자동 획득 없음: 떨어진 자리에서 플레이어 머리 높이에 둥둥 떠서 노랗게 반짝이며 세로축으로 회전
+            HoverHeight = 1.5f,
+            BobAmplitude = 0.18f,
+            SpinSpeed = 160f,
+            LightColor = new Color(1f, 0.85f, 0.2f),
+            LightIntensity = 3.5f,
+            LightRange = 5f,
+            Sparkle = new Color(1f, 0.85f, 0.25f),
+            Lifetime = 40f,
             CanPickup = p => p.Health.Current < p.Health.Max,
-            // 조금만 깎였을 때 맵의 하트가 전부 날아와 몇 칸씩만 채우고 사라지던 문제: 회복량만큼 깎였을 때만 날아온다
-            AutoAttract = p => p.Health.Max - p.Health.Current >= HeartHeal,
             Apply = p =>
             {
                 int before = p.Health.Current;

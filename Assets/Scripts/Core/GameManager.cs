@@ -54,6 +54,7 @@ namespace ProfileTest
         Hazards hazards;
         float spawnAccumulator;
         int pendingHorde, nextHorde, lastMinute;
+        MonsterPortals portals;
         bool bossSpawned, transitioning;
 
         // 벤치마크 측정
@@ -94,6 +95,7 @@ namespace ProfileTest
             gems = systems.AddComponent<GemManager>();
             hazards = systems.AddComponent<Hazards>();
             bossDirector = systems.AddComponent<BossDirector>();
+            portals = systems.AddComponent<MonsterPortals>();
 
             Vector3 spawn = map != null && map.playerSpawn != null ? map.playerSpawn.position : new Vector3(0f, 0.1f, -20f);
             float yaw = map != null && map.playerSpawn != null ? map.playerSpawn.eulerAngles.y : 0f;
@@ -284,7 +286,8 @@ namespace ProfileTest
             Boss = null;
             StageCleared = false;
             var st = Stage;
-            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   5분 동안 생존하라!</size>", 4f);
+            portals?.Activate(st.Number);
+            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   5분 동안 생존하라!\n포탈 " + PortalLayout.For(st.Number).Length + "개에서 몬스터가 쏟아집니다</size>", 4f);
             AudioManager.I?.Play("SFX_WaveStart", player.transform.position, 0.8f, 1f, false);
         }
 
@@ -315,7 +318,8 @@ namespace ProfileTest
                 pendingHorde += SpawnCurve.HordeSizes[nextHorde];
                 hordeAngle = Random.Range(0f, 360f);
                 nextHorde++;
-                Hud.I?.ShowWarning("몬스터 무리가 사방에서 몰려옵니다!!", 2.5f);
+                portals?.Surge();
+                Hud.I?.ShowWarning("포탈에서 몬스터 웨이브가 쏟아집니다!!", 2.5f);
             }
             while (pendingHorde > 0 && budget > 0 && enemies.AliveCount < SpawnCurve.HardCap)
             {
@@ -440,6 +444,8 @@ namespace ProfileTest
                 var sp = map.spawnPoints[Random.Range(0, map.spawnPoints.Length)];
                 if (sp != null) return sp.position;
             }
+            // 몬스터는 포탈에서만 나온다 (사방에서 나오지 않아 콤보를 이어 가기 쉬움)
+            if (farFromPlayer && portals != null && portals.Count > 0) return portals.SpawnPoint(false);
             Vector3 fwd = player.transform.forward;
             Vector3 best = pp;
             for (int tries = 0; tries < 6; tries++)
@@ -464,9 +470,15 @@ namespace ProfileTest
             return new Vector3(flat.x, p.y, flat.z);
         }
 
-        /// <summary>포위 웨이브 1마리: 플레이어를 중심으로 원형 배치 (황금각으로 고르게)</summary>
+        /// <summary>웨이브 1마리: 포탈 앞에서 쏟아짐. 포탈이 없으면 플레이어 주변 원형 배치 (황금각)</summary>
         void SpawnHordeMember()
         {
+            if (portals != null && portals.Count > 0)
+            {
+                enemies.Spawn(SpawnCurve.Pick(StageTime, StageIndex), portals.SpawnPoint(true),
+                    SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number), SpawnCurve.ArmorBonus(Stage.Number));
+                return;
+            }
             hordeIndex += 1f;
             float ang = (hordeAngle + hordeIndex * 137.5f) * Mathf.Deg2Rad;
             float dist = 26f + (hordeIndex % 3f) * 2.5f;
