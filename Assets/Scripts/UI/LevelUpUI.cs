@@ -218,7 +218,7 @@ namespace ProfileTest
             var gm = GameManager.I;
             var player = PlayerController.I;
             return gm != null && player != null && gm.CurrentState == GameManager.State.Playing && !gm.Benchmark && !gm.Transitioning &&
-                   !PhotonCannon.InCinematic && !player.Health.Dead;
+                   !PhotonCannon.InCinematic && !StageIntro.Playing && !player.Health.Dead;
         }
 
         void Open()

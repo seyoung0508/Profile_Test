@@ -26,7 +26,7 @@ namespace ProfileTest
         public State CurrentState { get; private set; } = State.Title;
         /// <summary>조작 가능 여부: 스테이지 전환 / 스턴 / 광자포 컷신 중에는 불가</summary>
         public bool Transitioning => transitioning;
-        public bool InputEnabled => CurrentState == State.Playing && !transitioning && !PlayerStatus.Stunned && !PhotonCannon.InCinematic && !LevelUpUI.Choosing;
+        public bool InputEnabled => CurrentState == State.Playing && !transitioning && !PlayerStatus.Stunned && !PhotonCannon.InCinematic && !LevelUpUI.Choosing && !StageIntro.Playing;
         public bool Benchmark { get; private set; }
 
         // ---- 스테이지 상태 (HUD 가 읽음)
@@ -55,6 +55,7 @@ namespace ProfileTest
         float spawnAccumulator;
         int pendingHorde, nextHorde, lastMinute;
         MonsterPortals portals;
+        StageIntro intro;
         bool bossSpawned, transitioning;
 
         // 벤치마크 측정
@@ -96,6 +97,7 @@ namespace ProfileTest
             hazards = systems.AddComponent<Hazards>();
             bossDirector = systems.AddComponent<BossDirector>();
             portals = systems.AddComponent<MonsterPortals>();
+            intro = systems.AddComponent<StageIntro>();
 
             Vector3 spawn = map != null && map.playerSpawn != null ? map.playerSpawn.position : new Vector3(0f, 0.1f, -20f);
             float yaw = map != null && map.playerSpawn != null ? map.playerSpawn.eulerAngles.y : 0f;
@@ -210,6 +212,25 @@ namespace ProfileTest
             if (CurrentState != State.Title) return;
             SetState(State.Playing);
             BeginStage(0);
+            StartCoroutine(RunIntro(false));
+        }
+
+        /// <summary>스테이지 시작 연출: 하늘에서 맵 전체를 보여 준 뒤 플레이어 시점으로 내려옴 (모든 스테이지 동일)</summary>
+        IEnumerator RunIntro(bool fromBlack)
+        {
+            if (!Benchmark && intro != null)
+            {
+                Vector3 center = map != null ? new Vector3(map.transform.position.x, 0f, map.transform.position.z) : Vector3.zero;
+                yield return intro.Play(player, Stage, center, fromBlack);
+            }
+            ShowStageMessage();
+        }
+
+        void ShowStageMessage()
+        {
+            var st = Stage;
+            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   5분 동안 생존하라!\n포탈 " + PortalLayout.For(st.Number).Length + "개에서 몬스터가 쏟아집니다</size>", 4f);
+            AudioManager.I?.Play("SFX_WaveStart", player.transform.position, 0.8f, 1f, false);
         }
 
         public void OnPlayerDied()
@@ -240,6 +261,7 @@ namespace ProfileTest
                 case State.Playing:
                     if (LevelUpUI.Choosing) break;   // 강화 선택 창: 게임 정지 + 커서 풀림 (일시정지로 넘기지 않음)
                     if (PhotonCannon.InCinematic) break; // 광자포 컷신 중에는 일시정지 안 함 (컷신이 시간을 따로 멈춰 둠)
+                    if (StageIntro.Playing) break;       // 스테이지 시작 연출 중: 시간/스폰 정지
                     if (GameInput.EscapeDown) { SetState(State.Paused); break; }
                     // 에디터에서 Esc 등으로 커서 잠금이 풀린 경우
                     if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused) SetState(State.Paused);
@@ -287,8 +309,6 @@ namespace ProfileTest
             StageCleared = false;
             var st = Stage;
             portals?.Activate(st.Number);
-            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   5분 동안 생존하라!\n포탈 " + PortalLayout.For(st.Number).Length + "개에서 몬스터가 쏟아집니다</size>", 4f);
-            AudioManager.I?.Play("SFX_WaveStart", player.transform.position, 0.8f, 1f, false);
         }
 
         void UpdateStage(float dt)
@@ -419,9 +439,15 @@ namespace ProfileTest
             BeginStage(next);
             yield return new WaitForSeconds(0.3f);
 
-            for (float t = 1f; t > 0f; t -= Time.unscaledDeltaTime / 0.8f) { Hud.I?.SetFade(t); yield return null; }
+            // 검은 화면은 시작 연출이 이어받아 밝힌다 (하늘에서 새 맵을 내려다보며 시작)
             Hud.I?.SetFade(0f);
             transitioning = false;
+            if (Benchmark || intro == null)
+            {
+                for (float t = 1f; t > 0f; t -= Time.unscaledDeltaTime / 0.8f) { Hud.I?.SetFade(t); yield return null; }
+                Hud.I?.SetFade(0f);
+            }
+            yield return RunIntro(true);
         }
 
         Enemy SpawnOne(EnemyDef def, bool farFromPlayer)
