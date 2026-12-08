@@ -102,6 +102,7 @@ namespace ProfileTest
             systems.AddComponent<EnemyHealthBars>();
             systems.AddComponent<BossNameplate>();
             systems.AddComponent<LevelUpUI>();
+            systems.AddComponent<TitleMenu>();
 
             Opt.Changed += ApplyGlobalOptimization;
             ApplyGlobalOptimization();
@@ -185,6 +186,14 @@ namespace ProfileTest
             Cursor.visible = !locked;
         }
 
+        /// <summary>메인 메뉴의 "게임 시작" 버튼 / Enter</summary>
+        public void StartGame()
+        {
+            if (CurrentState != State.Title) return;
+            SetState(State.Playing);
+            BeginStage(0);
+        }
+
         public void OnPlayerDied()
         {
             if (CurrentState == State.GameOver) return;
@@ -200,7 +209,7 @@ namespace ProfileTest
             switch (CurrentState)
             {
                 case State.Title:
-                    if (GameInput.FireDown) { SetState(State.Playing); BeginStage(0); }
+                    // 시작/종료는 메인 메뉴 버튼(TitleMenu)이 처리
                     break;
                 case State.Paused:
                     if (GameInput.FireDown) SetState(State.Playing);

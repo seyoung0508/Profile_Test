@@ -492,27 +492,28 @@ namespace ProfileTest
             overlayBg.enabled = show;
             overlayText.enabled = show;
             if (!show) return;
+            // 메인 메뉴: 아래쪽에 게임 시작 / 종료 버튼(TitleMenu)이 있어서 설명을 조금 위로 올린다
+            overlayText.rectTransform.anchoredPosition = gm.CurrentState == GameManager.State.Title ? new Vector2(0f, 120f) : Vector2.zero;
             switch (gm.CurrentState)
             {
                 case GameManager.State.Title:
                     overlayText.text =
-                        "<size=72><color=#ffcc44>DEAD WAVE</color></size>\n<size=26>Unity Optimization Lab</size>\n\n" +
-                        "<size=40>CLICK TO START</size>\n\n" + Controls;
+                        "<size=80><color=#ffcc44>DEAD WAVE</color></size>\n<size=28>몰려오는 몬스터를 막아 내는 1인칭 생존 슈터</size>\n\n" + Controls;
                     break;
                 case GameManager.State.Paused:
-                    overlayText.text = "<size=60>PAUSED</size>\n\n<size=36>CLICK TO RESUME</size>\n\n" + Controls;
+                    overlayText.text = "<size=60>일시정지</size>\n\n<size=36>클릭하면 계속합니다</size>\n\n" + Controls;
                     break;
                 case GameManager.State.GameOver:
-                    overlayText.text = "<size=72><color=#ff5544>YOU DIED</color></size>\n\n<size=34>STAGE " + gm.Stage.Number + "  " + gm.Stage.Name +
-                                       "   " + Clock(gm.StageTime) + "\nKILLS " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
-                                       "   BEST COMBO " + (ComboSystem.I != null ? ComboSystem.I.BestCombo : 0) +
-                                       "</size>\n\n<size=36>PRESS  R  OR  ENTER  TO RESTART</size>";
+                    overlayText.text = "<size=72><color=#ff5544>사망</color></size>\n\n<size=34>STAGE " + gm.Stage.Number + "  " + gm.Stage.Name +
+                                       "   " + Clock(gm.StageTime) + "\n처치 " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
+                                       "   최고 콤보 " + (ComboSystem.I != null ? ComboSystem.I.BestCombo : 0) +
+                                       "</size>\n\n<size=36>R 또는 Enter 를 누르면 다시 시작합니다</size>";
                     break;
                 case GameManager.State.Victory:
-                    overlayText.text = "<size=80><color=#66ff88>ALL STAGES CLEAR</color></size>\n<size=30>Wasteland - Abandoned Forest - Alien Planet</size>\n\n<size=34>TIME " +
-                                       Clock(gm.RunTime) + "   KILLS " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
-                                       "   BEST COMBO " + (ComboSystem.I != null ? ComboSystem.I.BestCombo : 0) +
-                                       "</size>\n\n<size=36>PRESS  R  OR  ENTER  TO PLAY AGAIN</size>";
+                    overlayText.text = "<size=80><color=#66ff88>모든 스테이지 클리어</color></size>\n<size=30>황야, 버려진 숲, 외계 행성</size>\n\n<size=34>시간 " +
+                                       Clock(gm.RunTime) + "   처치 " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
+                                       "   최고 콤보 " + (ComboSystem.I != null ? ComboSystem.I.BestCombo : 0) +
+                                       "</size>\n\n<size=36>R 또는 Enter 를 누르면 처음부터 다시 합니다</size>";
                     break;
             }
         }
@@ -524,16 +525,16 @@ namespace ProfileTest
         }
 
         const string Controls =
-            "<size=22>SURVIVE 5 MINUTES - KILL THE BOSS - CLEAR 3 STAGES\n" +
-            "Kill without getting hit: every 30 COMBO = ATK / FIRE RATE / MOVE SPEED UP, max Lv.5 (resets when hit)\n" +
-            "Hearts drop from monsters (5%): +25 HP      Monsters get stronger every minute (HP +45% / ATK +15%)\n" +
-            "XP GEMS level you up: pick 1 of 5 upgrades (ATK / PIERCE / LIFESTEAL / CRIT CHANCE / CRIT DAMAGE, max Lv.10 each)\n" +
-            "Watch the red / purple ground markers: boss attacks land there\n\n" +
-            "WASD move   SPACE jump   SHIFT sprint   MOUSE aim   LMB fire   R reload\n" +
-            "1 rifle   2 magnum   3 grenade   G quick grenade   ESC pause\n" +
-            "Q  EX SKILL: PHOTON CANNON (every 50 kills)\n\n" +
-            "TAB stats   F1 all optimizations   F2~F10 single toggles   F11 benchmark (30s)   F12 +50 enemies\n" +
-            "test keys:  K fill EX   B skip to boss / kill boss</size>";
+            "<size=23>5분 동안 살아남고 보스를 잡아 3개 스테이지를 클리어하세요\n" +
+            "맞지 않고 30마리를 잡을 때마다 콤보 버프: 공격력, 연사, 이동속도 증가 (최대 5단계, 맞으면 초기화)\n" +
+            "몬스터가 5% 확률로 하트를 떨어뜨림: 체력 25 회복     1분마다 몬스터 강화 (체력 45%, 공격력 15% 증가)\n" +
+            "레벨업하면 강화 5개 중 1개 선택 (공격력, 관통, 흡혈, 치명타 확률, 치명타 피해, 각 최대 10단계)\n" +
+            "빨간색, 보라색 바닥 표시가 보이면 피하세요: 보스 공격이 떨어지는 자리입니다\n\n" +
+            "WASD 이동   SPACE 점프   SHIFT 달리기   마우스 조준   좌클릭 사격   R 재장전\n" +
+            "1 라이플   2 매그넘   3 수류탄   G 빠른 수류탄   ESC 일시정지\n" +
+            "Q  EX 스킬: 광자포 (50마리 처치마다)\n\n" +
+            "TAB 성능 정보   F1 최적화 전체   F2에서 F10 개별 최적화   F11 벤치마크 (30초)   F12 몬스터 50마리 추가\n" +
+            "테스트 키:  K 광자포 게이지 채우기   B 보스까지 건너뛰기, 보스 처치</size>";
 
         void RefreshOptText()
         {
