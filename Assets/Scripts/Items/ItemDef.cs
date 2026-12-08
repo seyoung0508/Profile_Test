@@ -36,6 +36,9 @@ namespace ProfileTest
         /// <summary>획득 가능 조건 (null = 항상). 예: 체력이 가득 차 있으면 하트를 먹지 않음.</summary>
         public Func<PlayerController, bool> CanPickup;
 
+        /// <summary>자석처럼 날아올지 (null = 먹을 수 있으면 항상). 예: 하트는 25 이상 깎였을 때만 날아와서 조금 깎였을 때 낭비되지 않게.</summary>
+        public Func<PlayerController, bool> AutoAttract;
+
         /// <summary>획득 효과. 반환값은 HUD 메시지 (null 이면 표시 안 함).</summary>
         public Func<PlayerController, string> Apply;
     }

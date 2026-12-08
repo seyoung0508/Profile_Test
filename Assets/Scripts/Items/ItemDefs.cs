@@ -25,6 +25,8 @@ namespace ProfileTest
             LightColor = new Color(1f, 0.25f, 0.35f),
             LightIntensity = 2.5f,
             CanPickup = p => p.Health.Current < p.Health.Max,
+            // 조금만 깎였을 때 맵의 하트가 전부 날아와 몇 칸씩만 채우고 사라지던 문제: 회복량만큼 깎였을 때만 날아온다
+            AutoAttract = p => p.Health.Max - p.Health.Current >= HeartHeal,
             Apply = p =>
             {
                 int before = p.Health.Current;

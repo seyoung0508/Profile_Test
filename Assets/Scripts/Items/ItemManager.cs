@@ -191,8 +191,9 @@ namespace ProfileTest
                     // 자석: 먹을 수 있으면 가속하며 날아오고, 먹을 수 없게 되면(체력이 가득 참 등) 그 자리에 멈춘다
                     if (AutoCollect && dt > 0f)
                     {
-                        if (takeable && age >= FlyDelay) p.Flying = true;
-                        else if (!takeable) { p.Flying = false; p.Speed = 0f; }
+                        bool attract = takeable && (def.AutoAttract == null || def.AutoAttract(player));
+                        if (attract && age >= FlyDelay) p.Flying = true;
+                        else if (!attract) { p.Flying = false; p.Speed = 0f; }   // 다른 하트로 이미 찼으면 그 자리에 멈춤 (직접 밟으면 먹을 수 있음)
                         if (p.Flying)
                         {
                             p.Speed = Mathf.Min(p.Speed + 40f * dt, 35f);
