@@ -20,6 +20,7 @@ namespace ProfileTest
         readonly Dictionary<Enemy, List<Collider>> ownedColliders = new Dictionary<Enemy, List<Collider>>();
         Transform templateRoot;
         int repathCursor;
+        const float RepathInterval = 0.25f;
 
         public int AliveCount { get; private set; }
         public int ActiveCount => active.Count;
@@ -38,6 +39,7 @@ namespace ProfileTest
                 pools[def] = new Pool("Enemy_" + def.Name, template, transform, 0);
             }
             Opt.Changed += OnOptChanged;
+            NavMesh.pathfindingIterationsPerFrame = 1000; // 대규모 무리의 경로 요청이 밀리지 않게 (기본 100)
         }
 
         void OnDestroy()
@@ -149,8 +151,8 @@ namespace ProfileTest
                 int n = active.Count;
                 if (n == 0) return;
 
-                // 경로 재계산은 한 프레임에 전체의 1/6 만 (약 0.1초 주기로 분산)
-                int repathBudget = Mathf.Max(1, n / 6);
+                // 경로 재계산은 각 적이 약 0.25초에 한 번씩 오도록 프레임마다 나눠서 (후반 700마리 대응)
+                int repathBudget = Mathf.Clamp(Mathf.CeilToInt(n * Time.deltaTime / RepathInterval), 1, n);
                 int start = repathCursor % n;
                 for (int i = 0; i < n; i++)
                 {

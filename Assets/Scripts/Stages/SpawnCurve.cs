@@ -3,29 +3,36 @@ using UnityEngine;
 namespace ProfileTest
 {
     /// <summary>
-    /// 시간 기반 지수 스폰 곡선.
-    ///   시작 시 150마리를 한꺼번에 투입한 뒤
-    ///   동시 최대  M(t) = 150 · e^(k·t)       (150 → 5분에 320 마리)
-    ///   보충 속도  r(t) = r0 · e^(k2·t)       (3/s → 16/s)
+    /// 뱀파이어 서바이버식 시간 기반 지수 스폰 곡선: 처음엔 한산하다가 후반엔 화면을 뒤덮는다.
+    ///   동시 최대  M(t) = 12 · e^(k·t)       (12 → 1분 27 → 2분 61 → 3분 140 → 4분 310 → 5분 700 마리)
+    ///   보충 속도  r(t) = 1 · e^(k2·t)       (1/s → 45/s)
+    ///   포위 웨이브: 1:30 / 2:30 / 3:30 / 4:30 에 플레이어를 원형으로 둘러싸는 무리 (40 / 80 / 140 / 220)
     ///   1분마다 강화  체력 ×(1 + 0.25·분),  공격력 ×(1 + 0.15·분)   (스테이지마다 추가 배율)
-    /// 처음부터 많고, 시간이 지날수록 지수함수로 더 많아지고 더 강해진다.
+    /// 몬스터는 맵 가장자리가 아니라 플레이어 주변 22~38m (주로 시야 밖)에서 나타난다.
     /// </summary>
     public static class SpawnCurve
     {
         public const float StageSeconds = 300f;   // 5분 버티면 보스 등장
-        public const int InitialCount = 150;      // 스테이지 시작 시 투입되는 몬스터 수
-        public const int InitialPerFrame = 25;    // 시작 투입을 여러 프레임에 나눔 (Instantiate 스파이크 완화)
-        public const int StartMaxAlive = 150;
-        public const int EndMaxAlive = 320;
-        public const float StartRate = 3f;
-        public const float EndRate = 16f;
-        public const int BossPhaseMaxAlive = 120; // 보스전 중 잡몹 상한 (보스 소환물은 별도)
-        public const float BossPhaseRate = 4f;
+        public const int StartMaxAlive = 12;
+        public const int EndMaxAlive = 700;
+        public const int HardCap = 900;           // 포위 웨이브 포함 절대 상한
+        public const float StartRate = 1f;
+        public const float EndRate = 45f;
+        public const int BossPhaseMaxAlive = 250; // 보스전 중 잡몹 상한 (보스 소환물은 별도)
+        public const float BossPhaseRate = 12f;
+        public const int SpawnPerFrame = 20;      // 한 프레임 최대 소환 수 (Instantiate 스파이크 완화)
+
+        public const float SpawnMinDistance = 22f;
+        public const float SpawnMaxDistance = 38f;
+
+        /// <summary>포위 웨이브 (시각, 마리 수)</summary>
+        public static readonly float[] HordeTimes = { 90f, 150f, 210f, 270f };
+        public static readonly int[] HordeSizes = { 40, 80, 140, 220 };
 
         public const float HpPerMinute = 0.25f;
         public const float DamagePerMinute = 0.15f;
 
-        static readonly float K = Mathf.Log((float)EndMaxAlive / StartMaxAlive) / StageSeconds;
+        static readonly float K = Mathf.Log((float)EndMaxAlive / StartMaxAlive) / StageSeconds;   // 약 54초마다 2배
         static readonly float K2 = Mathf.Log(EndRate / StartRate) / StageSeconds;
 
         /// <summary>초당 보충 스폰 수</summary>

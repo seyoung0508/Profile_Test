@@ -48,7 +48,7 @@ namespace ProfileTest
         BossDirector bossDirector;
         Hazards hazards;
         float spawnAccumulator;
-        int pendingInitial, lastMinute;
+        int pendingHorde, nextHorde, lastMinute;
         bool bossSpawned, transitioning;
 
         // 벤치마크 측정
@@ -232,7 +232,8 @@ namespace ProfileTest
             StageIndex = index;
             StageTime = 0f;
             spawnAccumulator = 0f;
-            pendingInitial = SpawnCurve.InitialCount;   // 시작하자마자 150마리
+            pendingHorde = 0;
+            nextHorde = 0;
             lastMinute = 0;
             bossSpawned = false;
             Boss = null;
@@ -261,20 +262,27 @@ namespace ProfileTest
                 AudioManager.I?.Play("SFX_Warning", player.transform.position, 0.6f, 0.9f, false);
             }
 
-            // 시작 투입: 150마리를 몇 프레임에 나눠서
-            if (pendingInitial > 0)
+            int budget = SpawnCurve.SpawnPerFrame;
+
+            // 포위 웨이브: 정해진 시각에 플레이어를 원형으로 둘러싸는 무리
+            if (!bossSpawned && nextHorde < SpawnCurve.HordeTimes.Length && StageTime >= SpawnCurve.HordeTimes[nextHorde])
             {
-                int n = Mathf.Min(pendingInitial, SpawnCurve.InitialPerFrame);
-                for (int i = 0; i < n; i++) SpawnOne(SpawnCurve.Pick(StageTime, StageIndex), true);
-                pendingInitial -= n;
-                return;
+                pendingHorde += SpawnCurve.HordeSizes[nextHorde];
+                hordeAngle = Random.Range(0f, 360f);
+                nextHorde++;
+                Hud.I?.ShowWarning("몬스터 무리가 사방에서 몰려옵니다!!", 2.5f);
+            }
+            while (pendingHorde > 0 && budget > 0 && enemies.AliveCount < SpawnCurve.HardCap)
+            {
+                SpawnHordeMember();
+                pendingHorde--;
+                budget--;
             }
 
             // 지수 스폰: 누적기에 r(t)·dt 를 더하고 1 이 넘을 때마다 한 마리 (동시 최대 M(t) 까지)
             int maxAlive = bossSpawned ? SpawnCurve.BossPhaseMaxAlive : SpawnCurve.MaxAlive(StageTime);
             spawnAccumulator += CurrentSpawnRate * dt;
-            int guard = 0;
-            while (spawnAccumulator >= 1f && enemies.AliveCount < maxAlive && guard++ < 12)
+            while (spawnAccumulator >= 1f && enemies.AliveCount < maxAlive && budget-- > 0)
             {
                 SpawnOne(SpawnCurve.Pick(StageTime, StageIndex), true);
                 spawnAccumulator -= 1f;
@@ -293,7 +301,7 @@ namespace ProfileTest
             if (e == null) return; // 다음 프레임에 다시 시도
             Boss = e;
             bossSpawned = true;
-            pendingInitial = 0;
+            pendingHorde = 0;
             bossDirector.Begin(e, Stage.Number);
             Hud.I?.ShowMessage("<color=#ff5544>WARNING</color>   보스 등장!\n<size=30>" + def.Title + "</size>", 4f);
             AudioManager.I?.Play("SFX_BossRoar", player.transform.position, 1f, 1f, false);
@@ -367,21 +375,53 @@ namespace ProfileTest
             return enemies.Spawn(def, p, SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number));
         }
 
+        float hordeAngle, hordeIndex;
+
+        /// <summary>
+        /// 뱀파이어 서바이버식 스폰 위치: 플레이어 주변 22~38m, 되도록 카메라 시야 밖.
+        /// 아레나(반경 54m) 밖이면 안쪽으로 당긴다. 보스 스폰 등 farFromPlayer=false 면 맵 스폰 지점 사용.
+        /// </summary>
         Vector3 PickSpawnPoint(bool farFromPlayer)
         {
             Vector3 pp = player.transform.position;
-            if (map != null && map.spawnPoints != null && map.spawnPoints.Length > 0)
+            if (!farFromPlayer && map != null && map.spawnPoints != null && map.spawnPoints.Length > 0)
             {
-                for (int tries = 0; tries < 8; tries++)
-                {
-                    var sp = map.spawnPoints[Random.Range(0, map.spawnPoints.Length)];
-                    if (sp == null) continue;
-                    Vector3 p = sp.position + new Vector3(Random.Range(-3f, 3f), 0f, Random.Range(-3f, 3f));
-                    if (!farFromPlayer || (p - pp).sqrMagnitude > 18f * 18f) return p;
-                }
+                var sp = map.spawnPoints[Random.Range(0, map.spawnPoints.Length)];
+                if (sp != null) return sp.position;
             }
-            Vector2 c = Random.insideUnitCircle.normalized * 30f;
-            return new Vector3(c.x, 0f, c.y);
+            Vector3 fwd = player.transform.forward;
+            Vector3 best = pp;
+            for (int tries = 0; tries < 6; tries++)
+            {
+                float ang = Random.Range(0f, Mathf.PI * 2f);
+                Vector3 dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                Vector3 p = ClampToArena(pp + dir * Random.Range(SpawnCurve.SpawnMinDistance, SpawnCurve.SpawnMaxDistance));
+                best = p;
+                Vector3 to = p - pp; to.y = 0f;
+                // 70% 는 시야(전방 ±45°) 밖에서
+                if (tries < 4 && Vector3.Dot(to.normalized, fwd) > 0.7f && Random.value < 0.7f) continue;
+                if (to.sqrMagnitude > 14f * 14f) return p;
+            }
+            return best;
+        }
+
+        static Vector3 ClampToArena(Vector3 p)
+        {
+            Vector3 flat = new Vector3(p.x, 0f, p.z);
+            const float r = 54f;
+            if (flat.sqrMagnitude > r * r) flat = flat.normalized * r;
+            return new Vector3(flat.x, p.y, flat.z);
+        }
+
+        /// <summary>포위 웨이브 1마리: 플레이어를 중심으로 원형 배치 (황금각으로 고르게)</summary>
+        void SpawnHordeMember()
+        {
+            hordeIndex += 1f;
+            float ang = (hordeAngle + hordeIndex * 137.5f) * Mathf.Deg2Rad;
+            float dist = 26f + (hordeIndex % 3f) * 2.5f;
+            Vector3 p = ClampToArena(player.transform.position + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * dist);
+            enemies.Spawn(SpawnCurve.Pick(StageTime, StageIndex), p,
+                SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number));
         }
 
         void OnEnemyKilled(Enemy e)
@@ -419,7 +459,7 @@ namespace ProfileTest
             bossDirector.End();
             hazards.ClearAll();
             player.Status.ClearAll();
-            pendingInitial = 0;
+            pendingHorde = 0;
             if (bossSpawned) { bossSpawned = false; Boss = null; } // 벤치마크 후 보스 다시 등장
             player.Health.GodMode = true;
             player.AutoRotate = true;
@@ -455,7 +495,6 @@ namespace ProfileTest
             Hud.I?.ShowMessage(result, 8f);
             enemies.DespawnAll();
             spawnAccumulator = 0f;
-            if (!StageCleared) pendingInitial = SpawnCurve.InitialCount; // 일반 진행 재개
         }
     }
 }

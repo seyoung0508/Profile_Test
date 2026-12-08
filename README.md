@@ -63,7 +63,7 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 - **그 오른쪽**: **체력 `89 / 100`**
 - 하단 중앙: **EX 게이지** `EX PHOTON CANNON 37 / 100` (가득 차면 깜빡이며 `[Q]` 표시)
 - 우측 하단: 슬롯 `[1] 주무기 [2] 보조무기 [3] 수류탄 xN`
-- 상단 중앙: `STAGE 1 WASTELAND  ALIVE 237`, **`남은시간 04:59`** (5분 제한, 0이 되면 보스 등장), 보스 등장 후에는 **보스 이름과 체력바**, 보스 패턴 **경고문**(붉은 띠)
+- 상단 중앙: `STAGE 1 WASTELAND  ALIVE 537`, **`남은시간 04:59`** (5분 제한, 0이 되면 보스 등장), 보스 등장 후에는 **보스 이름과 체력바**, 보스 패턴 **경고문**(붉은 띠)
 - 한글 표시는 `Assets/Resources/Fonts/NanumGothicBold_KR.ttf`(나눔고딕 서브셋, OFL)를 씁니다. 없으면 OS 한글 폰트로 대체합니다.
 - 좌측 상단: 킬 수, 최고 콤보
 - 우측 중앙: **콤보 숫자**와 버프 단계 `BUFF Lv.2  ATK +30%  RATE +20%  MOVE +12%`
@@ -77,12 +77,14 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 | 3 | **외계 행성 (Alien Planet)**: 빛나는 균열이 있는 보라색 대지, 수정 군락, 외계 버섯, 첨탑 바위 | **제노매트리아크, 거미 여왕**: 다리 8개, 눈 9개의 외계 생물 |
 
 - **스폰 곡선** (`Assets/Scripts/Stages/SpawnCurve.cs`)
-  - 스테이지가 시작되면 **몬스터 150마리**가 한꺼번에 투입됩니다(Instantiate 스파이크를 줄이려고 프레임당 25마리씩 나눠 소환).
-  - 동시 최대 수: `M(t) = 150 · e^(k·t)`. 150마리에서 5분에 320마리까지 지수함수로 늘어납니다.
-  - 보충 속도: `r(t) = 3 · e^(k2·t)` 마리/초. 3마리/초에서 5분에 16마리/초가 됩니다.
+  - **뱀파이어 서바이버식**: 처음엔 한산하다가 후반엔 화면을 뒤덮습니다.
+  - 동시 최대 수: `M(t) = 12 · e^(k·t)` (약 54초마다 2배). 0:00 12마리 → 1:00 27 → 2:00 61 → 3:00 140 → 4:00 310 → **5:00 700마리**.
+  - 보충 속도: `r(t) = 1 · e^(k2·t)` 마리/초. 1마리/초에서 5분에 45마리/초가 됩니다.
+  - **포위 웨이브**: 1:30 / 2:30 / 3:30 / 4:30에 `몬스터 무리가 사방에서 몰려옵니다!!` 경고와 함께 40 / 80 / 140 / 220마리가 플레이어를 원형으로 둘러싸고 나타납니다(전체 상한 900마리).
+  - 몬스터는 맵 가장자리가 아니라 **플레이어 주변 22~38m**, 주로 시야 밖에서 나타납니다. 한 프레임에 최대 20마리씩 소환해 Instantiate 스파이크를 줄입니다.
   - **1분마다 몬스터가 강해집니다**: 체력 `×(1 + 0.25·분)`, 공격력 `×(1 + 0.15·분)`. 매분 화면에 알림이 뜹니다. 스테이지가 올라가면 체력 +30%, 공격력 +20%씩 추가됩니다.
   - 모든 몬스터는 소환되자마자 NavMesh로 **플레이어를 추적**합니다(경로 갱신은 `EnemyManager`가 프레임마다 나눠서 처리).
-- 남은시간이 **00:00**이 되면 경고와 함께 보스가 등장합니다. 보스전 중에도 잡몹은 최대 120마리까지 초당 4마리씩 계속 나옵니다.
+- 남은시간이 **00:00**이 되면 경고와 함께 보스가 등장합니다. 보스전 중에도 잡몹은 최대 250마리까지 초당 12마리씩 계속 나옵니다.
 - 보스를 처치하면 남은 몬스터가 모두 쓰러지고, 체력이 가득 찬 뒤 6초 후 다음 스테이지로 이동합니다(페이드 전환, 탄약과 수류탄 보충).
 - 3스테이지 보스를 잡으면 `ALL STAGES CLEAR` 화면에 총 시간, 킬 수, 최고 콤보가 표시됩니다.
 
@@ -191,7 +193,7 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 |---|---|---|---|---|
 | F2 | Object Pooling | 총알 이펙트, 탄피, 적, 사운드를 매번 `Instantiate`/`Destroy` | `Pool` 재사용 | Profiler, Memory |
 | F3 | Cached Lookups | `GetComponentInParent`, `Resources.Load`를 매번 호출 | Dictionary 캐시 | Profiler |
-| F4 | Central Update / AI LOD | 적마다 `Update()` + `FindFirstObjectByType` + `FindObjectsByType` O(n²) + 매 프레임 `SetDestination` | `EnemyManager`가 일괄 Tick하고 경로 갱신을 1/6씩 분산 | Profiler |
+| F4 | Central Update / AI LOD | 적마다 `Update()` + `FindFirstObjectByType` + `FindObjectsByType` O(n²) + 매 프레임 `SetDestination` | `EnemyManager`가 일괄 Tick하고 경로 갱신을 적마다 0.25초 주기로 분산 | Profiler |
 | F5 | NonAlloc Queries | `RaycastAll` + LINQ `OrderBy`, `OverlapSphere` | `RaycastNonAlloc` + 레이어 마스크, `OverlapSphereNonAlloc` | Profiler (GC.Alloc) |
 | F6 | GC-free UI | 모든 HUD Text를 매 프레임 문자열 연결로 갱신 | 값이 바뀔 때만 `StringBuilder`로 갱신 | Profiler, Memory |
 | F7 | Batched Rendering | `renderer.material`로 인스턴스 생성, SRP Batcher OFF, Static Batching 없음 | 공유 머티리얼, SRP Batcher, `StaticBatchingUtility.Combine` | Frame Debugger |
