@@ -14,8 +14,8 @@ namespace ProfileTest
     {
         public static GameManager I { get; private set; }
 
-        /// <summary>맵 이동 가능 반경 (StageBuilder 의 보이지 않는 벽과 같은 값). 예전 58m 에서 넓이 약 6.7배로 확장</summary>
-        public const float ArenaRadius = 150f;
+        /// <summary>맵 이동 가능 반경 (StageBuilder 의 보이지 않는 벽과 같은 값). 예전 58m 에서 지름 약 5배(넓이 약 27배)로 확장</summary>
+        public const float ArenaRadius = 300f;
 
         public enum State { Title, Playing, Paused, GameOver, Victory }
 
@@ -106,6 +106,14 @@ namespace ProfileTest
             Opt.Changed += ApplyGlobalOptimization;
             ApplyGlobalOptimization();
             SetState(State.Title);
+
+            // 씬이 예전 맵(좁은 맵)으로 남아 있으면 알려 준다 (맵은 Git 에 없고 Setup 으로 생성되기 때문)
+            if (map != null && !Mathf.Approximately(map.arenaRadius, ArenaRadius))
+            {
+                const string msg = "맵이 예전 버전입니다. 메뉴 ProfileTest > 1. Setup Project 를 다시 실행하세요.";
+                Debug.LogError("[ProfileTest] " + msg);
+                Hud.I?.ShowWarning(msg, 12f);
+            }
         }
 
         void OnDestroy()

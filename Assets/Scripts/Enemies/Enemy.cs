@@ -147,9 +147,9 @@ namespace ProfileTest
             if (mgr != null) mgr.UnregisterAll(this);
         }
 
-        /// <summary>일반 몬스터 이동속도 배율 (보스는 패턴 연출 때문에 그대로 둔다)</summary>
-        public const float RegularSpeedScale = 0.7f;
-        public static float MoveSpeedOf(EnemyDef def) => def.IsBoss ? def.Speed : def.Speed * RegularSpeedScale;
+        /// <summary>몬스터 이동속도 배율 (일반 몬스터와 보스 모두 30% 감소. 보스 돌진 같은 패턴 속도는 BossDirector 에서 따로)</summary>
+        public const float SpeedScale = 0.7f;
+        public static float MoveSpeedOf(EnemyDef def) => def.Speed * SpeedScale;
 
         public void Spawn(Vector3 position, float hpMultiplier, float damageMultiplier = 1f, int armorBonus = 0)
         {

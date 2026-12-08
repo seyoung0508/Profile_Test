@@ -24,16 +24,19 @@ namespace ProfileTest.EditorTools
         const string NatDir = "Assets/Art/Nature/";
         const string PropDir = "Assets/Art/Props/";
         const string GenDir = "Assets/Art/Generated";
-        public const float ArenaRadius = GameManager.ArenaRadius; // 보이지 않는 벽 (플레이어/몬스터 이동 한계) = 150m
+        public const float ArenaRadius = GameManager.ArenaRadius; // 보이지 않는 벽 (플레이어/몬스터 이동 한계) = 300m
+        /// <summary>맵 생성 규칙이 바뀌면 올린다. 씬이 예전 버전이면 에디터가 자동으로 다시 만든다 (ProjectSetup)</summary>
+        public const int MapVersion = 3;
+        public const string MapVersionFile = "Assets/Scenes/Main_MapVersion.txt";
         const float SpawnRadius = ArenaRadius * 0.86f;
         // 예전 맵(반경 58m) 기준으로 적어 둔 배치 반경/개수를 넓어진 맵에 맞게 늘린다.
         //  - 바깥 반경은 맵 끝까지 (ArenaRadius - 3m)로 늘려서 장애물이 맵 전체에 고르게 퍼지게
-        //  - 개수는 2.6배 (넓이는 약 6.7배라 밀도는 예전의 약 40%) -> 장애물 사이가 넓어져 시야가 트임
+        //  - 개수는 4배 (넓이는 약 27배라 밀도는 예전의 약 15%) -> 장애물 사이가 넓어져 시야가 트임
         //  - 충돌이 있는 장애물은 서로 최소 Gap 만큼 더 떨어뜨림
         const float OldArenaRadius = 58f;
         const float RadiusScale = ArenaRadius / OldArenaRadius;
-        const float CountScale = 2.6f;
-        const float Gap = 2.5f;
+        const float CountScale = 4f;
+        const float Gap = 3f;
 
         static Material M(string name) => AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/" + name + ".mat");
 
@@ -114,6 +117,7 @@ namespace ProfileTest.EditorTools
             stages[0].Props.Activate(); // 에디터에서 열었을 때 스테이지 1 환경으로 보이게
 
             new GameObject("GameManager").AddComponent<GameManager>();
+            File.WriteAllText(MapVersionFile, MapVersion.ToString());
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene, scenePath);
@@ -138,13 +142,11 @@ namespace ProfileTest.EditorTools
                 { "Bush_Leaves", M("M_Nat_BushLeaves") }, { "Flowers", M("M_Nat_BushLeaves") }, { "Grass", M("M_Nat_Grass") },
             };
 
-            // 비워둘 자리: 중앙 전투 공간 일부, 플레이어 시작점 (보스는 이제 플레이어 앞에 등장)
-            c.Occupy(new Vector3(0, 0, -42), 5f);
-            c.Occupy(new Vector3(0, 0, 40), 6f);
-            c.Occupy(Vector3.zero, 6f);
+            // 비워둘 자리: 맵 한가운데 플레이어 시작점 주변 (보스는 플레이어 앞에 등장)
+            c.Occupy(Vector3.zero, SpawnClear);
 
             var playerSpawn = Child(c.Root.transform, "PlayerSpawn");
-            playerSpawn.localPosition = new Vector3(0, 0.05f, -42);
+            playerSpawn.localPosition = new Vector3(0, 0.05f, 0);
             var bossSpawn = Child(c.Root.transform, "BossSpawn");
             bossSpawn.localPosition = new Vector3(0, 0.1f, 40);
             bossSpawn.localRotation = Quaternion.Euler(0, 180, 0);
@@ -161,7 +163,9 @@ namespace ProfileTest.EditorTools
             }
 
             decorate(c);
+            ClearAround(c, Vector3.zero, SpawnClear);   // 모델이 점유 반경보다 커도 시작 지점은 반드시 비어 있게
             BuildArenaWalls(c);
+            c.Props.arenaRadius = ArenaRadius;
 
             c.Props.playerSpawn = playerSpawn;
             c.Props.bossSpawn = bossSpawn;
@@ -176,6 +180,31 @@ namespace ProfileTest.EditorTools
             surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
             c.Props.navMeshSurface = surface;
             return c;
+        }
+
+        const float SpawnClear = 14f;
+
+        /// <summary>center 에서 radius 안에 걸치는 소품을 모두 지운다 (지형 제외)</summary>
+        static void ClearAround(Ctx c, Vector3 center, float radius)
+        {
+            var roots = new[] { c.Static, c.Decor, c.Dynamic };
+            var doomed = new List<GameObject>();
+            foreach (var root in roots)
+                foreach (Transform t in root)
+                {
+                    if (t == c.Decor || t.name == "Terrain") continue;
+                    var rs = t.GetComponentsInChildren<Renderer>(true);
+                    if (rs.Length == 0) continue;
+                    var b = Bounds(rs);
+                    Vector3 closest = b.ClosestPoint(new Vector3(center.x, b.center.y, center.z));
+                    if (new Vector2(closest.x - center.x, closest.z - center.z).sqrMagnitude < radius * radius) doomed.Add(t.gameObject);
+                }
+            foreach (var go in doomed)
+            {
+                foreach (var r in go.GetComponentsInChildren<Renderer>(true)) c.Renderers.Remove(r);
+                foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) c.Barrels.Remove(rb);
+                Object.DestroyImmediate(go);
+            }
         }
 
         static Transform Child(Transform parent, string name)
@@ -209,7 +238,7 @@ namespace ProfileTest.EditorTools
         /// (예전에는 벽이 58m 인데 언덕은 82m 부터라 평지가 더 있어 보이는데 못 나가는 것처럼 보였다)</summary>
         static void BuildTerrain(Ctx c, string material, float hillHeight, float roughness, float seed)
         {
-            const int N = 200;
+            const int N = 250;   // (N+1)^2 = 63001 정점 (16비트 인덱스 한도 안)
             const float Size = (ArenaRadius + 110f) * 2f;
             var verts = new Vector3[(N + 1) * (N + 1)];
             var uvs = new Vector2[verts.Length];

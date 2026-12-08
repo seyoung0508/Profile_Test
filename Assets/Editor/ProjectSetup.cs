@@ -32,16 +32,61 @@ namespace ProfileTest.EditorTools
         static ProjectSetup()
         {
             EditorApplication.delayCall += AutoSetupOnFirstOpen;
+            EditorApplication.playModeStateChanged += OnPlayModeChanged;
+        }
+
+        // ------------------------------------------------------------------ 맵 버전 확인
+        // 맵 씬은 Git 에 없고 Setup 으로 생성된다. 코드에서 맵 생성 규칙(StageBuilder.MapVersion)이 바뀌었는데
+        // 씬이 예전 것이면 자동으로 다시 만든다. (pull 후 Setup 을 잊어도 새 맵으로 플레이되게)
+
+        static bool MapIsStale()
+        {
+            if (!File.Exists(ScenePath)) return false;
+            string v = File.Exists(StageBuilder.MapVersionFile) ? File.ReadAllText(StageBuilder.MapVersionFile).Trim() : "";
+            return v != StageBuilder.MapVersion.ToString();
+        }
+
+        static void RebuildMap()
+        {
+            try
+            {
+                EditorUtility.DisplayProgressBar("ProfileTest", "맵이 바뀌어 다시 생성하는 중 (Scene + NavMesh)", 0.5f);
+                StageBuilder.BuildAll(ScenePath);
+                EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+                AssetDatabase.SaveAssets();
+                Debug.Log("[ProfileTest] 맵 버전 " + StageBuilder.MapVersion + " 으로 씬을 다시 생성했습니다.");
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
+        static void OnPlayModeChanged(PlayModeStateChange change)
+        {
+            if (change != PlayModeStateChange.ExitingEditMode || !MapIsStale()) return;
+            // 플레이를 잠깐 멈추고 맵을 새로 만든 뒤 다시 플레이
+            EditorApplication.isPlaying = false;
+            EditorApplication.delayCall += () =>
+            {
+                RebuildMap();
+                EditorApplication.isPlaying = true;
+            };
         }
 
         static void AutoSetupOnFirstOpen()
         {
-            if (File.Exists(ScenePath) || SessionState.GetBool("PT_SetupAsked", false)) return;
             if (EditorApplication.isPlayingOrWillChangePlaymode || EditorApplication.isCompiling || EditorApplication.isUpdating)
             {
-                EditorApplication.delayCall += AutoSetupOnFirstOpen;
+                if (!EditorApplication.isPlaying) EditorApplication.delayCall += AutoSetupOnFirstOpen;
                 return;
             }
+            if (MapIsStale())
+            {
+                RebuildMap();
+                return;
+            }
+            if (File.Exists(ScenePath) || SessionState.GetBool("PT_SetupAsked", false)) return;
             SessionState.SetBool("PT_SetupAsked", true);
             if (EditorUtility.DisplayDialog("ProfileTest",
                     "처음 실행입니다. URP 설정, 머티리얼, 몬스터/보스 애니메이터, 3개 스테이지 맵 씬(Main.unity)을 자동으로 생성할까요?\n\n(나중에 메뉴 ProfileTest > 1. Setup Project 로도 실행할 수 있습니다)",

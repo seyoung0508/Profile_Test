@@ -19,6 +19,7 @@ namespace ProfileTest
         public Color ambientEquator = new Color(0.25f, 0.25f, 0.28f);
         public Color ambientGround = new Color(0.12f, 0.11f, 0.1f);
         public Transform bossSpawn;
+        public float arenaRadius;        // 생성될 때의 맵 반경 (0 이면 예전 버전 맵)
 
         [Header("Content")]
         public Transform playerSpawn;
