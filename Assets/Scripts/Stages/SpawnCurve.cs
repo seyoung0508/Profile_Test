@@ -4,20 +4,20 @@ namespace ProfileTest
 {
     /// <summary>
     /// 뱀파이어 서바이버식 시간 기반 지수 스폰 곡선: 처음엔 한산하다가 후반엔 화면을 뒤덮는다.
-    ///   동시 최대  M(t) = 12 · e^(k·t)       (12 → 1분 27 → 2분 61 → 3분 140 → 4분 310 → 5분 700 마리)
-    ///   보충 속도  r(t) = 1 · e^(k2·t)       (1/s → 45/s)
-    ///   포위 웨이브: 1:30 / 2:30 / 3:30 / 4:30 에 플레이어를 원형으로 둘러싸는 무리 (40 / 80 / 140 / 220)
+    ///   동시 최대  M(t) = 30 · e^(k·t)       (30 → 1분 61 → 2분 122 → 3분 246 → 4분 497 → 5분 1000 마리)
+    ///   보충 속도  r(t) = 2 · e^(k2·t)       (2/s → 60/s)
+    ///   포위 웨이브: 1:30 / 2:30 / 3:30 / 4:30 에 플레이어를 원형으로 둘러싸는 무리 (60 / 120 / 200 / 300)
     ///   1분마다 강화  체력 ×(1 + 0.25·분),  공격력 ×(1 + 0.15·분)   (스테이지마다 추가 배율)
     /// 몬스터는 맵 가장자리가 아니라 플레이어 주변 22~38m (주로 시야 밖)에서 나타난다.
     /// </summary>
     public static class SpawnCurve
     {
         public const float StageSeconds = 300f;   // 5분 버티면 보스 등장
-        public const int StartMaxAlive = 12;
-        public const int EndMaxAlive = 700;
-        public const int HardCap = 900;           // 포위 웨이브 포함 절대 상한
-        public const float StartRate = 1f;
-        public const float EndRate = 45f;
+        public const int StartMaxAlive = 30;
+        public const int EndMaxAlive = 1000;
+        public const int HardCap = 1300;           // 포위 웨이브 포함 절대 상한
+        public const float StartRate = 2f;
+        public const float EndRate = 60f;
         public const int BossPhaseMaxAlive = 250; // 보스전 중 잡몹 상한 (보스 소환물은 별도)
         public const float BossPhaseRate = 12f;
         public const int SpawnPerFrame = 20;      // 한 프레임 최대 소환 수 (Instantiate 스파이크 완화)
@@ -27,12 +27,12 @@ namespace ProfileTest
 
         /// <summary>포위 웨이브 (시각, 마리 수)</summary>
         public static readonly float[] HordeTimes = { 90f, 150f, 210f, 270f };
-        public static readonly int[] HordeSizes = { 40, 80, 140, 220 };
+        public static readonly int[] HordeSizes = { 60, 120, 200, 300 };
 
         public const float HpPerMinute = 0.25f;
         public const float DamagePerMinute = 0.15f;
 
-        static readonly float K = Mathf.Log((float)EndMaxAlive / StartMaxAlive) / StageSeconds;   // 약 54초마다 2배
+        static readonly float K = Mathf.Log((float)EndMaxAlive / StartMaxAlive) / StageSeconds;   // 약 60초마다 2배
         static readonly float K2 = Mathf.Log(EndRate / StartRate) / StageSeconds;
 
         /// <summary>초당 보충 스폰 수</summary>

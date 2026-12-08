@@ -6,7 +6,7 @@ namespace ProfileTest
 {
     /// <summary>
     /// EX 스킬 "광자포 (PHOTON CANNON)".
-    /// 적 100마리를 처치할 때마다 게이지가 차고 Q 로 발동한다.
+    /// 적 50마리를 처치할 때마다 게이지가 차고 Q 로 발동한다.
     ///  0) 컷신: 게임 일시정지 + 플레이어의 눈과 총이 흰빛으로 빛나는 클로즈업 (PhotonCinematic)
     ///  1) (컷신이 없을 때만) 차지 0.9초: 런처를 꺼내 들고 총구에 에너지가 모임
     ///  2) 발사 3.2초: 큰 화면 흔들림과 함께 화면을 관통하는 굵은 레이저 빔. 벽까지 모두 관통하며 경로 위의 모든 적에게 지속 피해.
@@ -18,7 +18,7 @@ namespace ProfileTest
     {
         public static PhotonCannon I { get; private set; }
 
-        public const int KillsRequired = 100;
+        public const int KillsRequired = 50;
         const float ChargeTime = 0.9f;
         const float FireTime = 3.2f;
         const float EndTime = 0.5f;

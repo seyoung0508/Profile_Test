@@ -24,6 +24,7 @@ namespace ProfileTest
         Renderer[] eyeRenderers;
         Transform[] glares;
         Light eyeLight, keyLight, rimLight;
+        ComboAura.Fx aura;   // 콤보 버프 단계 오로라 (캐릭터 뒤로 피어오름)
 
         Canvas canvas;
         Image topBar, bottomBar, flash;
@@ -310,6 +311,7 @@ namespace ProfileTest
             Time.timeScale = 0f;  // 게임 일시정지
             studio.SetActive(true);
             canvas.enabled = true;
+            ShowAura(ComboSystem.I != null ? ComboSystem.I.Level : 0);
             Hud.I?.SetVisible(false);
             camT.SetParent(null, true);
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -387,6 +389,7 @@ namespace ProfileTest
             cam.nearClipPlane = near;
             cam.clearFlags = clear;
             cam.backgroundColor = bg;
+            ShowAura(0);
             studio.SetActive(false);
             canvas.enabled = false;
             flash.color = new Color(1f, 1f, 1f, 0f);
@@ -394,6 +397,27 @@ namespace ProfileTest
             Hud.I?.SetVisible(true);
             Hud.I?.SkillFlash(1f);
             Time.timeScale = prevScale > 0f ? prevScale : 1f;
+        }
+
+        /// <summary>콤보 버프 단계 오로라를 캐릭터 주위에 미리 피워 둔다 (게임은 일시정지 중이라 unscaled)</summary>
+        void ShowAura(int level)
+        {
+            if (aura.flames == null)
+            {
+                aura = ComboAura.Build(bust, "CineAura", 0.45f, 160f, true);
+                aura.flames.transform.localPosition = aura.sparks.transform.localPosition = new Vector3(0f, 0.8f, 0f);
+            }
+            ComboAura.Apply(aura, level, 2.5f);
+            if (level <= 0)
+            {
+                aura.flames.Clear(true);
+                aura.sparks.Clear(true);
+                return;
+            }
+            aura.flames.Simulate(1.5f, true, true);   // 컷이 시작되자마자 이미 타오르고 있도록
+            aura.sparks.Simulate(1.5f, true, true);
+            aura.flames.Play(true);
+            aura.sparks.Play(true);
         }
 
         /// <summary>눈 발광 세기 + 플레어 크기</summary>

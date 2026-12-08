@@ -468,7 +468,8 @@ namespace ProfileTest
                 sb.Append("<color=#ffcc44>BUFF Lv.").Append(lv).Append("</color>   ATK +").Append(Mathf.RoundToInt((combo.DamageMultiplier - 1f) * 100f))
                   .Append("%   RATE +").Append(Mathf.RoundToInt((combo.FireRateMultiplier - 1f) * 100f))
                   .Append("%   MOVE +").Append(Mathf.RoundToInt((combo.MoveMultiplier - 1f) * 100f)).Append('%');
-                sb.Append("\n<size=18><color=#aaaaaa>next Lv in ").Append(combo.ToNextLevel).Append("   (taking damage resets)</color></size>");
+                if (combo.IsMaxLevel) sb.Append("\n<size=18><color=#aaaaaa>MAX Lv   (taking damage resets)</color></size>");
+                else sb.Append("\n<size=18><color=#aaaaaa>next Lv in ").Append(combo.ToNextLevel).Append("   (taking damage resets)</color></size>");
             }
             else if (c > 0)
             {
@@ -522,12 +523,12 @@ namespace ProfileTest
 
         const string Controls =
             "<size=22>SURVIVE 5 MINUTES - KILL THE BOSS - CLEAR 3 STAGES\n" +
-            "Kill without getting hit: every 100 COMBO = ATK / FIRE RATE / MOVE SPEED UP (resets when hit)\n" +
+            "Kill without getting hit: every 30 COMBO = ATK / FIRE RATE / MOVE SPEED UP, max Lv.5 (resets when hit)\n" +
             "Hearts drop from monsters (5%): +25 HP      Monsters get stronger every minute (HP +25% / ATK +15%)\n" +
             "Watch the red / purple ground markers: boss attacks land there\n\n" +
             "WASD move   SPACE jump   SHIFT sprint   MOUSE aim   LMB fire   R reload\n" +
             "1 rifle   2 magnum   3 grenade   G quick grenade   ESC pause\n" +
-            "Q  EX SKILL: PHOTON CANNON (every 100 kills)\n\n" +
+            "Q  EX SKILL: PHOTON CANNON (every 50 kills)\n\n" +
             "TAB stats   F1 all optimizations   F2~F10 single toggles   F11 benchmark (30s)   F12 +50 enemies\n" +
             "test keys:  K fill EX   B skip to boss / kill boss</size>";
 

@@ -3,15 +3,17 @@ using UnityEngine;
 namespace ProfileTest
 {
     /// <summary>
-    /// 콤보: 피해를 입지 않고 처치할 때마다 +1. 100 콤보마다 버프 1단계(누적).
-    ///   공격력 +15% / 단계, 공격속도 +10% / 단계 (최대 2.5배), 이동속도 +6% / 단계 (최대 1.6배)
+    /// 콤보: 피해를 입지 않고 처치할 때마다 +1. 30 콤보마다 버프 1단계(누적), 최대 5단계(150 콤보).
+    ///   공격력 +15% / 단계, 공격속도 +10% / 단계, 이동속도 +6% / 단계  (5단계: +75% / +50% / +30%)
+    ///   단계마다 플레이어 주변에 오로라가 피어오른다 (노랑 → 주황 → 빨강 → 흰색 → 검정, ComboAura).
     /// 플레이어가 피해를 입으면 콤보와 버프가 모두 초기화된다.
     /// </summary>
     public class ComboSystem : MonoBehaviour
     {
         public static ComboSystem I { get; private set; }
 
-        public const int ComboPerLevel = 100;
+        public const int ComboPerLevel = 30;
+        public const int MaxLevel = 5;
         public const float DamagePerLevel = 0.15f;
         public const float FireRatePerLevel = 0.10f;
         public const float MoveSpeedPerLevel = 0.06f;
@@ -20,8 +22,10 @@ namespace ProfileTest
 
         public int Combo { get; private set; }
         public int BestCombo { get; private set; }
-        public int Level => Combo / ComboPerLevel;
-        public int ToNextLevel => ComboPerLevel - Combo % ComboPerLevel;
+        public int Level => Mathf.Min(MaxLevel, Combo / ComboPerLevel);
+        public bool IsMaxLevel => Level >= MaxLevel;
+        /// <summary>다음 단계까지 남은 콤보 (최대 단계면 0)</summary>
+        public int ToNextLevel => IsMaxLevel ? 0 : ComboPerLevel * (Level + 1) - Combo;
 
         public float DamageMultiplier => 1f + DamagePerLevel * Level;
         public float FireRateMultiplier => Mathf.Min(MaxFireRateMul, 1f + FireRatePerLevel * Level);
@@ -43,6 +47,7 @@ namespace ProfileTest
             I = this;
             health = h;
             health.Damaged += OnDamaged;
+            gameObject.AddComponent<ComboAura>().Init(this);
         }
 
         void Start() => TrySubscribe();
@@ -69,7 +74,8 @@ namespace ProfileTest
             if (Level > before)
             {
                 LevelUp?.Invoke(Level);
-                Hud.I?.ShowMessage("COMBO " + Combo + "!  POWER UP  Lv." + Level, 2.2f);
+                Hud.I?.ShowMessage(IsMaxLevel ? "COMBO " + Combo + "!  MAX POWER  Lv." + Level
+                                              : "COMBO " + Combo + "!  POWER UP  Lv." + Level, 2.2f);
                 AudioManager.I?.Play("SFX_ComboUp", transform.position, 0.9f, 1f, false);
             }
         }
