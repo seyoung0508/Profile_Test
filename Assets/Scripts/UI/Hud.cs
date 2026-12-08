@@ -373,7 +373,7 @@ namespace ProfileTest
                 cStage = gm.StageIndex; cRemain = remain; cBench = gm.Benchmark;
                 sb.Clear();
                 if (gm.Benchmark) sb.Append("BENCHMARK");
-                else sb.Append("STAGE ").Append(gm.Stage.Number).Append("  <color=#ffcc44>").Append(gm.Stage.Name).Append("</color>");
+                else sb.Append("스테이지 ").Append(gm.Stage.Number).Append("  <color=#ffcc44>").Append(gm.Stage.Name).Append("</color>");
                 sb.Append("    <size=24>ALIVE ").Append(remain).Append("</size>");
                 waveText.text = sb.ToString();
             }
@@ -504,7 +504,7 @@ namespace ProfileTest
                     overlayText.text = "<size=60>일시정지</size>\n\n<size=36>클릭하면 계속합니다</size>\n\n" + Controls;
                     break;
                 case GameManager.State.GameOver:
-                    overlayText.text = "<size=72><color=#ff5544>사망</color></size>\n\n<size=34>STAGE " + gm.Stage.Number + "  " + gm.Stage.Name +
+                    overlayText.text = "<size=72><color=#ff5544>사망</color></size>\n\n<size=34>스테이지 " + gm.Stage.Number + "  " + gm.Stage.Name +
                                        "   " + Clock(gm.StageTime) + "\n처치 " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
                                        "   최고 콤보 " + (ComboSystem.I != null ? ComboSystem.I.BestCombo : 0) +
                                        "</size>\n\n<size=36>R 또는 Enter 를 누르면 다시 시작합니다</size>";

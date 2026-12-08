@@ -46,8 +46,9 @@ namespace ProfileTest
             float fogStart = RenderSettings.fogStartDistance, fogEnd = RenderSettings.fogEndDistance;
 
             Hud.I?.SetVisible(false);
+            player.Weapons.SetSuppressed(true);   // 연출 중에는 총을 숨김 (끝나면 다시 꺼내 듦)
             canvas.enabled = true;
-            title.text = "STAGE " + stage.Number;
+            title.text = "스테이지 " + stage.Number;
             sub.text = stage.Name + "\n<size=24>" + stage.Subtitle + "</size>";
             camT.SetParent(null, true);
             cam.farClipPlane = 1500f;
@@ -104,6 +105,7 @@ namespace ProfileTest
             black.color = Color.clear;
             canvas.enabled = false;
             Hud.I?.SetVisible(true);
+            player.Weapons.SetSuppressed(false);
             Playing = false;
         }
 

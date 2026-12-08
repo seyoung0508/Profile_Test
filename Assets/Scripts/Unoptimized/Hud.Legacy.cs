@@ -40,7 +40,7 @@ namespace ProfileTest
             healthText.text = string.Format("{0}<size=32> / {1}</size>", h.Current, h.Max);
             healthText.color = h.Current <= 30 ? new Color(1f, 0.35f, 0.3f) : h.Current <= 60 ? Yellow : new Color(0.6f, 1f, 0.6f);
 
-            waveText.text = (gm.Benchmark ? "BENCHMARK" : "STAGE " + gm.Stage.Number + "  <color=#ffcc44>" + gm.Stage.Name + "</color>") +
+            waveText.text = (gm.Benchmark ? "BENCHMARK" : "스테이지 " + gm.Stage.Number + "  <color=#ffcc44>" + gm.Stage.Name + "</color>") +
                             "    <size=24>ALIVE " + gm.AliveCount + "</size>";
             int sec = Mathf.CeilToInt(gm.TimeToBoss);
             timerText.text = gm.BossActive || gm.StageCleared ? "" : string.Format("<size=30>남은시간</size>  {0:00}:{1:00}", sec / 60, sec % 60);

@@ -13,9 +13,9 @@ namespace ProfileTest
     {
         public static readonly StageDef[] All =
         {
-            new StageDef { Number = 1, Name = "WASTELAND", Subtitle = "Sun-scorched desert of thorns", Boss = EnemyDefs.BossCactus },
-            new StageDef { Number = 2, Name = "ABANDONED FOREST", Subtitle = "Where the Lord of the Mountain hunts", Boss = EnemyDefs.BossTiger },
-            new StageDef { Number = 3, Name = "ALIEN PLANET", Subtitle = "Something with too many legs is waiting", Boss = EnemyDefs.BossAlien },
+            new StageDef { Number = 1, Name = "황야", Subtitle = "태양에 달궈진 가시투성이 사막", Boss = EnemyDefs.BossCactus },
+            new StageDef { Number = 2, Name = "버려진 숲", Subtitle = "산군이 사냥하는 숲", Boss = EnemyDefs.BossTiger },
+            new StageDef { Number = 3, Name = "외계 행성", Subtitle = "다리가 너무 많은 무언가가 기다리고 있다", Boss = EnemyDefs.BossAlien },
         };
     }
 }

@@ -229,7 +229,7 @@ namespace ProfileTest
         void ShowStageMessage()
         {
             var st = Stage;
-            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   5분 동안 생존하라!\n포탈 " + PortalLayout.For(st.Number).Length + "개에서 몬스터가 쏟아집니다</size>", 4f);
+            Hud.I?.ShowMessage("스테이지 " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   5분 동안 생존하라!\n포탈 " + PortalLayout.For(st.Number).Length + "개에서 몬스터가 쏟아집니다</size>", 4f);
             AudioManager.I?.Play("SFX_WaveStart", player.transform.position, 0.8f, 1f, false);
         }
 
@@ -393,12 +393,12 @@ namespace ProfileTest
             AudioManager.I?.Play("SFX_StageClear", player.transform.position, 0.9f, 1f, false);
             if (last)
             {
-                Hud.I?.ShowMessage("STAGE " + Stage.Number + " CLEAR!", 4f);
+                Hud.I?.ShowMessage("스테이지 " + Stage.Number + " 클리어!", 4f);
                 StartCoroutine(VictoryAfter(4f));
             }
             else
             {
-                Hud.I?.ShowMessage("STAGE " + Stage.Number + " CLEAR!\n<size=28>HP restored  -  next: " + StageDefs.All[StageIndex + 1].Name + "</size>", 5f);
+                Hud.I?.ShowMessage("스테이지 " + Stage.Number + " 클리어!\n<size=28>체력 회복  -  다음: " + StageDefs.All[StageIndex + 1].Name + "</size>", 5f);
                 StartCoroutine(StageTransition(StageIndex + 1, 6f));
             }
         }
