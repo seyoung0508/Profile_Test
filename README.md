@@ -1,6 +1,8 @@
-# DEAD WAVE: Unity 최적화 실습용 1인칭 웨이브 서바이벌
+# DEAD WAVE: Unity 최적화 실습용 1인칭 서바이벌 슈터
 
-Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 몬스터를 처치할 때마다 주무기가 강화됩니다(건게임 방식).
+Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황야 → 버려진 숲 → 외계 행성)**를 진행합니다.
+각 스테이지에서는 몬스터가 **지수함수적으로** 늘어나고, **5분을 버티면 보스**가 나타납니다. 보스를 잡으면 스테이지 클리어입니다.
+피격 없이 적을 연속으로 잡으면 **콤보 버프**가 쌓이고, 몬스터는 5% 확률로 **회복 하트**를 떨어뜨립니다.
 
 **최적화 실습을 위해 일부러 비효율적인 코드와 설정을 넣어 두었습니다.** 게임 중에 F키로 최적화 항목을 하나씩 켜고 끌 수 있어서, 같은 장면을 Before/After로 캡처해 비교할 수 있습니다. 대상 툴은 다음 5가지입니다.
 
@@ -22,7 +24,8 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
    - "새 Input System을 활성화할까요?"라는 창이 뜨면 **Yes**를 누릅니다. 코드는 두 입력 방식을 모두 지원합니다.
 3. 컴파일이 끝나면 **"처음 실행입니다... 생성할까요?"** 창이 뜹니다. **생성**을 누르세요.
    - 창이 안 뜨면 메뉴 **ProfileTest → 1. Setup Project (generate scene)**를 실행합니다.
-   - 이 과정에서 레이어, URP 에셋, 머티리얼, 몬스터 애니메이터, 맵 씬(`Assets/Scenes/Main.unity`), NavMesh가 자동으로 만들어집니다.
+   - 이 과정에서 레이어, URP 에셋, 머티리얼, 몬스터/보스 애니메이터, **3개 스테이지 맵**이 들어 있는 씬(`Assets/Scenes/Main.unity`), 스테이지별 NavMesh가 자동으로 만들어집니다.
+   - 예전 버전에서 업데이트했다면 이 메뉴를 **한 번 더 실행**해야 새 맵, 보스, 머티리얼이 생성됩니다.
 4. `Assets/Scenes/Main.unity`를 열고 ▶ Play를 누릅니다.
 
 > 화면이 분홍색으로 나오면 URP가 적용되지 않은 것입니다. *Project Settings → Graphics*에서 Default Render Pipeline이 `Assets/Settings/PT_URP.asset`인지 확인하세요.
@@ -40,7 +43,7 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
 | WASD / Shift | 이동 / 달리기 |
 | **Space** | 점프 |
 | 마우스 / 좌클릭 | 조준(화면 중앙 크로스헤어) / 사격 |
-| **1 / 2 / 3** | 주무기 / 보조무기(매그넘) / 수류탄 |
+| **1 / 2 / 3** | 주무기(돌격소총) / 보조무기(매그넘) / 수류탄 |
 | G | 수류탄 바로 던지기 |
 | **Q** | **EX 스킬: 광자포** (적 100마리 처치마다 1회) |
 | R | 재장전 (사망 후에는 재시작) |
@@ -52,6 +55,7 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
 | **F11** | 30초 자동 벤치마크 (같은 조건 재현용) |
 | F12 | 적 50마리 추가 소환 (부하 테스트) |
 | K | (테스트용) EX 게이지 즉시 충전 |
+| B | (테스트용) 한 번 누르면 보스까지 시간 건너뛰기, 보스가 있을 때 누르면 보스 처치 |
 
 ### HUD
 - 화면 중앙: 크로스헤어(사격하거나 움직이면 벌어짐)와 히트마커(헤드샷은 노란색, 킬은 빨간색)
@@ -59,13 +63,50 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
 - **그 오른쪽**: **체력 `89 / 100`**
 - 하단 중앙: **EX 게이지** `EX PHOTON CANNON 37 / 100` (가득 차면 깜빡이며 `[Q]` 표시)
 - 우측 하단: 슬롯 `[1] 주무기 [2] 보조무기 [3] 수류탄 xN`
-- 상단: 웨이브, 남은 적 / 좌측 상단: 킬 수, 다음 무기까지 남은 킬
+- 상단 중앙: `STAGE 1 WASTELAND  ALIVE 37`, 보스까지 남은 시간 `BOSS IN 3:12`, 보스 등장 후에는 **보스 이름과 체력바**
+- 좌측 상단: 킬 수, 최고 콤보
+- 우측 중앙: **콤보 숫자**와 버프 단계 `BUFF Lv.2  ATK +30%  RATE +20%  MOVE +12%`
 - 우측 상단: FPS, Main Thread ms, GC Alloc/frame, Batches/Draw Calls/SetPass, 메모리, 최적화 토글 상태
 
-### 무기 강화 (킬할 때마다 진행)
-`PISTOL → SMG → SHOTGUN → AK-47 → LMG → SNIPER(관통) → MINIGUN`
-(필요 킬 수: 4 → 5 → 6 → 7 → 8 → 10)
-강화되면 주무기가 바뀌고 탄약이 가득 찹니다. 웨이브를 클리어하면 체력 +25, 수류탄 +1, 주무기 예비탄이 보충됩니다.
+### 스테이지 진행
+| 스테이지 | 맵 | 보스 |
+|---|---|---|
+| 1 | **황야 (Wasteland)**: 갈라진 사막, 사와로/통/부채 선인장, 거대 바위, 고목, 폐차, 소 해골, 무너진 벽돌 벽, 횃불 | **SAGUAROTH, THE THORN KING**: 키 6.5m 선인장 괴물. 성난 얼굴, 가시 팔로 내려찍기 |
+| 2 | **버려진 숲 (Abandoned Forest)**: 짙은 안개, 소나무 숲, 고목, 덤불/풀, 그루터기, 무너진 통나무집, 부서진 울타리, 랜턴 | **SANGUN (산군), LORD OF THE MOUNTAIN**: 이마에 王 무늬가 있는 거대 호랑이. 빠르게 달려와 덮침 |
+| 3 | **외계 행성 (Alien Planet)**: 빛나는 균열이 있는 보라색 대지, 수정 군락, 외계 버섯, 첨탑 바위 | **XENOMATRIARCH**: 다리 8개, 눈 9개, 세로로 찢어진 이빨 입을 가진 외계 생물 |
+
+- **스폰 곡선** (`Assets/Scripts/Stages/SpawnCurve.cs`)
+  - 스폰 속도: `r(t) = 0.4 · e^(k·t)` 마리/초. 0초에 0.4마리/초, 5분에 6마리/초입니다(15배).
+  - 동시 최대 수: 12마리에서 120마리까지 같은 지수 곡선으로 늘어납니다.
+  - 몬스터 체력도 시간과 스테이지에 따라 올라갑니다.
+  - 처음엔 띄엄띄엄 나오다가 3~4분이 지나면 급격하게 몰려옵니다.
+- **5:00**이 되면 경고와 함께 보스가 등장합니다. 보스전 중에도 잡몹은 초당 1.2마리씩 계속 나옵니다.
+- 보스를 처치하면 남은 몬스터가 모두 쓰러지고, 체력이 가득 찬 뒤 6초 후 다음 스테이지로 이동합니다(페이드 전환, 탄약과 수류탄 보충).
+- 3스테이지 보스를 잡으면 `ALL STAGES CLEAR` 화면에 총 시간, 킬 수, 최고 콤보가 표시됩니다.
+
+### 콤보 시스템 (`Assets/Scripts/Player/ComboSystem.cs`)
+- 피해를 입지 않은 상태에서 적을 처치할 때마다 콤보가 +1씩 오릅니다.
+- **100콤보마다 버프가 1단계씩 누적**됩니다. 단계당 효과는 다음과 같습니다.
+  - 공격력 +15% (총, 광자포에 적용)
+  - 공격속도(연사) +10% (최대 2.5배)
+  - 이동속도 +6% (최대 1.6배)
+- **피해를 한 번이라도 입으면 콤보와 버프가 모두 초기화**됩니다.
+
+### 주무기: 돌격소총 고정
+- 처음부터 끝까지 돌격소총 하나를 씁니다. 무기 강화(건게임) 시스템은 제거했습니다.
+- 성능: 데미지 34, 연사 10.5발/초, 탄창 30발, 예비탄 무한(재장전은 필요), 헤드샷 2배
+- 모델은 `Assets/Resources/Weapons/Rifle.fbx`입니다. 레드닷 조준경, 탄색 핸드가드, 곡선 탄창, 수직 손잡이가 있고 총구 위치는 `Muzzle` 노드로 지정합니다.
+
+### 아이템 (`Assets/Scripts/Items/`)
+- **하트**: 몬스터 처치 시 **5% 확률**로 떨어집니다. 회전하며 붉게 빛나고, 가까이 가면 체력 +25를 줍니다(체력이 가득 차 있으면 줍지 않음). 25초 후 사라지며, 사라지기 5초 전부터 깜빡입니다.
+- **새 아이템 추가 방법**: `ItemDefs.cs`에 `ItemDef`를 하나 추가하고 `All` 배열에 넣으면 됩니다. 드랍, 풀링, 회전, 획득 판정은 `ItemManager`가 공통으로 처리합니다.
+  ```csharp
+  public static readonly ItemDef SpeedBoot = new ItemDef {
+      Id = "speed", DisplayName = "SPEED", Model = "SpeedBoot",   // Assets/Resources/Items/SpeedBoot.fbx
+      DropChance = 0.02f, LightColor = Color.cyan,
+      Apply = p => { /* 효과 */ return "SPEED UP"; } };
+  public static readonly ItemDef[] All = { Heart, SpeedBoot };
+  ```
 
 ### EX 스킬: 광자포 (PHOTON CANNON)
 적을 **100마리 처치할 때마다** 게이지가 가득 차고, **Q**로 발동합니다. 스킬 사용 중에 처치한 적은 게이지에 들어가지 않습니다.
@@ -90,10 +131,11 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
 ### 몬스터
 | 이름 | 특징 | 등장 |
 |---|---|---|
-| Zombie | 느리고 기본 체력 | 1웨이브부터 |
-| Skeleton | 빠르게 달려옴, 체력 낮음 | 2웨이브부터 |
-| Ghost | 떠다니고 중간 속도 | 3웨이브부터 |
-| Pumpkinhead | 크고 체력 450, 강한 공격 | 4웨이브부터 (5의 배수 웨이브에서는 최대 3마리) |
+| Zombie | 느리고 기본 체력 | 처음부터 |
+| Skeleton | 빠르게 달려옴, 체력 낮음 | 30초부터 |
+| Ghost | 떠다니고 중간 속도 | 1분 30초부터 |
+| Pumpkinhead | 크고 체력 450, 강한 공격 | 2분 30초부터 (4%) |
+| 보스 3종 | 체력 7000 / 10000 / 14000 | 각 스테이지 5:00 |
 
 ---
 
@@ -126,7 +168,9 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
 
 ## 4. 툴별 캡처 가이드 (보고서용)
 
-**공통 권장 절차:** Game 뷰를 1920x1080으로 고정 → Play → F11 벤치마크(30초, 시드 고정, 무적, AK-47 자동 사격, 제자리 회전, 적 120마리 유지) → 캡처
+**스테이지 선택:** 벤치마크는 현재 스테이지 맵에서 돌아갑니다. 숲(2스테이지)은 나무, 덤불, 풀이 많아 드로우콜이 가장 많아서 Frame Debugger와 배칭 비교에 좋습니다. **B 키**로 보스를 바로 불러내고 잡으면 다음 스테이지로 빨리 넘어갈 수 있습니다.
+
+**공통 권장 절차:** Game 뷰를 1920x1080으로 고정 → Play → F11 벤치마크(30초, 시드 고정, 무적, 돌격소총 자동 사격, 제자리 회전, 적 120마리 유지, 스테이지 타이머 정지) → 캡처
 → F1로 전부 ON → 다시 F11 → 캡처. 벤치마크가 끝나면 화면과 Console에 `avg ms / fps / worst ms`가 표시됩니다.
 
 ### 4-1. Profiler (Window → Analysis → Profiler)
@@ -137,10 +181,10 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
 5. 같은 방법으로 F1 ON 상태도 저장하고, 두 파일을 **Profile Analyzer**로 비교해도 좋습니다.
 
 ### 4-2. Memory Profiler (Window → Analysis → Memory Profiler)
-1. BEFORE 상태에서 Play → 5웨이브 정도 진행하거나 F11 → **Capture New Snapshot**
+1. BEFORE 상태에서 Play → 2~3분 진행하거나 F11 → **Capture New Snapshot**
 2. 메뉴 3(AFTER)으로 전환 → 같은 절차로 Snapshot
 3. 두 스냅샷의 **Compare**, Summary, Unity Objects(Texture2D, Material, AudioClip, Mesh) 화면을 캡처합니다.
-   - 확인할 것: `T_Ground_Concrete_2048` 무압축 + Read/Write vs 압축, `Material (Instance)` 수백 개, 몬스터 FBX 임베디드 텍스처, `MUS_Ambient_Loop` PCM 크기, GC Heap
+   - 확인할 것: 스테이지 바닥 `T_Ground_Desert/Forest/Alien_2048` 무압축 + Read/Write vs 압축, `Material (Instance)` 수백 개, 몬스터 FBX 임베디드 텍스처, `MUS_Ambient_Loop` PCM 크기, GC Heap
 
 ### 4-3. Frame Debugger (Window → Analysis → Frame Debugger)
 1. Play → (Esc로 일시정지해도 됨) → **Enable**
@@ -163,25 +207,40 @@ Unity 6.6(URP)용 1인칭 웨이브 서바이벌 슈터입니다. 몰려오는 �
 
 ```
 Assets/
-  Scripts/Core         GameManager, Opt(토글), Pool, FxManager, AudioManager, PerfStats, GameInput
-  Scripts/Player       PlayerController(이동/점프/시점), PlayerHealth
-  Scripts/Weapons      WeaponDefs(무기 테이블), WeaponSystem(사격/강화), Grenade, ViewModelBuilder
+  Scripts/Core         GameManager(스테이지 진행), Opt(토글), Pool, FxManager, AudioManager, PerfStats, GameInput
+  Scripts/Stages       SpawnCurve(지수 스폰 곡선), StageDefs(스테이지/보스 목록)
+  Scripts/Player       PlayerController(이동/점프/시점), PlayerHealth, ComboSystem(콤보 버프)
+  Scripts/Items        ItemDef, ItemDefs(드랍 테이블), ItemManager(드랍/풀링/획득)
+  Scripts/Weapons      WeaponDefs(돌격소총/매그넘), WeaponSystem(사격), Grenade, ViewModelBuilder, PhotonCannon
   Scripts/Enemies      Enemy(AI), EnemyManager, EnemyDefs
   Scripts/World        MapProps, RenderingTuner(URP 설정)
   Scripts/UI           Hud
   Scripts/Unoptimized  ← 최적화 전 코드 (PT_UNOPTIMIZED 일 때만 컴파일)
-  Editor               ProjectSetup(씬 자동 생성), OptimizationMenu, PTImportPostprocessor
-  Resources/Monsters   몬스터 FBX 4종 (CC0)
+  Editor               ProjectSetup(머티리얼/애니메이터), StageBuilder(3개 맵 + NavMesh 생성), OptimizationMenu, PTImportPostprocessor
+  Resources/Monsters   몬스터 FBX 4종 (CC0) + 보스 FBX 3종 (직접 제작, 리깅/애니메이션)
+  Resources/Weapons    Rifle.fbx (직접 제작)
+  Resources/Items      HeartPickup.fbx (직접 제작)
   Resources/Audio      효과음과 배경음 (직접 생성)
-  Art/Textures         바닥, 벽, 상자, 드럼통 텍스처 (직접 생성)
+  Art/Textures         바닥 3종(사막/숲/외계), 벽, 상자, 드럼통, 소품 팔레트 텍스처 (직접 생성)
+  Art/Nature           Quaternius Ultimate Stylized Nature (CC0): 바위, 고목, 소나무, 덤불, 풀
+  Art/Props            선인장, 수정, 외계 버섯/첨탑, 폐차, 해골, 통나무집, 울타리, 그루터기 (직접 제작)
+  Art/Generated        스테이지 지형 메시 (Setup 시 생성)
   csc.rsp              -define:PT_UNOPTIMIZED
 Tools~/                에셋 생성 스크립트 (Unity가 무시하는 폴더)
+  blender/             build_static.py(소총/하트/소품), build_bosses.py(보스 3종), ptlib.py
+  gen_stage_assets.py  스테이지 바닥 텍스처, 효과음(하트 획득/콤보/보스 포효/스테이지 클리어)
 ```
 
 ## 6. 에셋 출처와 라이선스
 - 몬스터 모델(Zombie, Skeleton, Ghost, Pumpkinhead): **Vuena: Free Mega Starter**, CC0 1.0 (public domain).
   https://github.com/Vuena/free-game-assets-mega-starter-cc0 (`Assets/Resources/Monsters/LICENSE_Vuena_CC0.txt`).
   원본 GLB를 Blender로 FBX 변환했습니다(`Tools~/glb_to_fbx_blender.py`).
-- 텍스처와 사운드: `Tools~/gen_assets.py`로 절차적으로 생성한 자체 제작물입니다.
-- 무기와 광자포 모델: 코드로 기본 도형을 조립했습니다(`ViewModelBuilder.cs`, `PhotonCannon.cs`).
+- 자연물(바위, 고목, 소나무, 덤불, 풀): **Quaternius, Ultimate Stylized Nature Pack**, CC0 1.0.
+  Godot 래퍼 저장소(MIT) https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature 의 원본 FBX와 텍스처를 사용했습니다.
+  텍스처는 1024/512로 줄였습니다(`Assets/Art/Nature/LICENSE_Quaternius_CC0.txt`).
+- **보스 3종, 돌격소총, 하트, 선인장, 수정, 외계 소품, 폐차 등**: 이 프로젝트를 위해 Blender Python 스크립트로 직접 모델링, 리깅, 애니메이션했습니다(`Tools~/blender/`).
+  - 무료 에셋을 먼저 찾아봤지만 조건(CC0, 다운로드 가능, 텍스처 포함)을 만족하는 거대 선인장 괴물, 호랑이, 다리 많은 외계 생물, 소총, 하트 모델이 없었습니다.
+  - 모든 소품은 색상 팔레트 텍스처 1장과 머티리얼 1개(`M_Props`)를 공유하므로 SRP Batcher와 Static Batching에 유리합니다.
+- 텍스처와 사운드: `Tools~/gen_assets.py`, `Tools~/gen_stage_assets.py`로 절차적으로 생성한 자체 제작물입니다.
+- 보조무기(매그넘)와 광자포 모델: 코드로 기본 도형을 조립했습니다(`ViewModelBuilder.cs`, `PhotonCannon.cs`).
 - 광자포 이펙트: 자체 셰이더와 코드로 생성한 텍스처입니다. 효과음은 `Tools~/gen_photon_sfx.py`로 생성했습니다.

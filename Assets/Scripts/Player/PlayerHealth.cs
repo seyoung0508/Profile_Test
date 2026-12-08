@@ -9,6 +9,9 @@ namespace ProfileTest
         public bool GodMode;
         public bool Dead => Current <= 0;
 
+        /// <summary>실제로 체력이 깎였을 때 (콤보 초기화 등)</summary>
+        public event System.Action<int> Damaged;
+
         public void TakeDamage(int amount)
         {
             if (Dead || amount <= 0) return;
@@ -17,6 +20,7 @@ namespace ProfileTest
             AudioManager.I?.Play("SFX_PlayerHurt", transform.position, 0.8f, Random.Range(0.9f, 1.1f), false);
             if (GodMode) return;
             Current = Mathf.Max(0, Current - amount);
+            Damaged?.Invoke(amount);
             if (Current == 0) GameManager.I?.OnPlayerDied();
         }
 
@@ -24,6 +28,12 @@ namespace ProfileTest
         {
             if (Dead) return;
             Current = Mathf.Min(Max, Current + amount);
+        }
+
+        public void HealFull()
+        {
+            if (Dead) return;
+            Current = Max;
         }
     }
 }

@@ -10,7 +10,8 @@ namespace ProfileTest
     ///  - 좌측 하단: 무기 이름 / 탄약 (탄창 / 예비)
     ///  - 그 오른쪽: 체력 "89 / 100"
     ///  - 우측 하단: 무기 슬롯 1 / 2 / 3
-    ///  - 상단: 웨이브, 킬, 다음 무기 / 우측 상단: 성능 통계 + 최적화 토글 상태
+    ///  - 상단 중앙: 스테이지 / 보스까지 남은 시간 / 보스 체력바,  좌측 상단: 킬 수
+    ///  - 우측 중앙: 콤보 + 버프 단계,  우측 상단: 성능 통계 + 최적화 토글 상태
     /// 최적화 후: 값이 바뀔 때만 Text 갱신 (최적화 전: Unoptimized/Hud.Legacy.cs 에서 매 프레임 문자열 생성)
     /// </summary>
     public partial class Hud : MonoBehaviour
@@ -20,7 +21,9 @@ namespace ProfileTest
         Font font;
         RectTransform root;
         Text weaponNameText, ammoText, hpLabelText, healthText, waveText, killsText, slotsText, msgText, perfText, optText, overlayText;
-        Image vignette, overlayBg, skillTint, skillFlash, exBg, exFill;
+        Text timerText, bossNameText, comboText, buffText;
+        Image vignette, overlayBg, skillTint, skillFlash, exBg, exFill, bossBg, bossFill, fade;
+        float comboPunch;
         Text exLabel;
         float skillTintTarget, flashAlpha;
         int cCharge = -1;
@@ -34,9 +37,9 @@ namespace ProfileTest
         bool showStats = true;
 
         // 변경 감지용 캐시
-        int cMag = int.MinValue, cRes = int.MinValue, cHp = -1, cHpMax = -1, cWave = -1, cRemain = -1, cKills = -1, cTier = -1,
-            cToward = -1, cGren = -1, cSlot = -1, cSlotsTier = -1, cAmmoTier = -1;
-        bool cReload;
+        int cMag = int.MinValue, cRes = int.MinValue, cHp = -1, cHpMax = -1, cStage = -1, cRemain = -1, cKills = -1, cBest = -1,
+            cGren = -1, cSlot = -1, cSeconds = -1, cBossHp = -1, cCombo = -1;
+        bool cReload, cBench, cBossShown;
         GameManager.State cState = (GameManager.State)(-1);
 
         static readonly Color Yellow = new Color(1f, 0.85f, 0.3f);
@@ -118,8 +121,20 @@ namespace ProfileTest
             exFill = MakeImage("ExBarFill", exBg.rectTransform, new Color(0.35f, 0.85f, 1f, 1f), Vector2.zero, new Vector2(0f, 1f), Vector2.zero, Vector2.zero);
             exFill.rectTransform.pivot = new Vector2(0f, 0.5f);
 
-            // 상단
-            waveText = MakeText("Wave", root, 34, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -24), new Vector2(900, 50));
+            // 상단: 스테이지 / 타이머 / 보스 체력바
+            waveText = MakeText("Stage", root, 30, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -20), new Vector2(900, 44));
+            timerText = MakeText("Timer", root, 52, TextAnchor.UpperCenter, new Vector2(0.5f, 1), new Vector2(0, -58), new Vector2(600, 64));
+            bossNameText = MakeText("BossName", root, 26, TextAnchor.LowerCenter, new Vector2(0.5f, 1), new Vector2(0, -92), new Vector2(900, 34));
+            bossNameText.color = new Color(1f, 0.55f, 0.45f);
+            bossBg = MakeImage("BossBarBg", root, new Color(0f, 0f, 0f, 0.6f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -132), new Vector2(760, 20));
+            bossFill = MakeImage("BossBarFill", bossBg.rectTransform, new Color(0.9f, 0.15f, 0.12f, 1f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bossFill.rectTransform.pivot = new Vector2(0f, 0.5f);
+            bossNameText.enabled = bossBg.enabled = bossFill.enabled = false;
+
+            // 우측 중앙: 콤보
+            comboText = MakeText("Combo", root, 30, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-40, 120), new Vector2(500, 120));
+            buffText = MakeText("Buff", root, 22, TextAnchor.UpperRight, new Vector2(1, 0.5f), new Vector2(-40, 50), new Vector2(560, 90));
+
             killsText = MakeText("Kills", root, 24, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(30, -24), new Vector2(600, 80));
             perfText = MakeText("Perf", root, 18, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-20, -20), new Vector2(520, 200));
             optText = MakeText("Opt", root, 17, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-20, -200), new Vector2(520, 260));
@@ -127,6 +142,8 @@ namespace ProfileTest
             msgText = MakeText("Message", root, 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0, 170), new Vector2(1400, 60));
             msgText.color = Yellow;
 
+            fade = MakeImage("Fade", root, new Color(0, 0, 0, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            fade.enabled = false;
             overlayBg = MakeImage("OverlayBg", root, new Color(0, 0, 0, 0.65f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             overlayText = MakeText("Overlay", root, 30, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500, 800));
         }
@@ -186,6 +203,13 @@ namespace ProfileTest
         }
 
         public void DamageFlash() => vignetteAlpha = 0.45f;
+
+        /// <summary>스테이지 전환 페이드 (0 = 투명, 1 = 검정)</summary>
+        public void SetFade(float alpha)
+        {
+            fade.enabled = alpha > 0.001f;
+            fade.color = new Color(0f, 0f, 0f, Mathf.Clamp01(alpha));
+        }
 
         /// <summary>광자포 사용 중 화면 청색 틴트 (매 프레임 목표값 설정)</summary>
         public void SkillTint(float alpha) => skillTintTarget = alpha;
@@ -249,9 +273,8 @@ namespace ProfileTest
             int mag = grenadeSlot ? ws.Grenades : ws.CurrentGun.Mag;
             int res = grenadeSlot ? -2 : ws.CurrentGun.Reserve;
             bool reload = ws.Reloading;
-            if (slot != cSlot || mag != cMag || res != cRes || reload != cReload || ws.Tier != cAmmoTier)
+            if (slot != cSlot || mag != cMag || res != cRes || reload != cReload)
             {
-                cAmmoTier = ws.Tier;
                 cMag = mag; cRes = res; cReload = reload;
                 sb.Clear();
                 if (grenadeSlot)
@@ -281,32 +304,71 @@ namespace ProfileTest
                 healthText.color = cHp <= 30 ? new Color(1f, 0.35f, 0.3f) : cHp <= 60 ? Yellow : new Color(0.6f, 1f, 0.6f);
             }
 
-            int remain = gm.EnemiesRemaining;
-            if (gm.Wave != cWave || remain != cRemain)
+            // ---- 스테이지 / 남은 시간 / 보스
+            int remain = gm.AliveCount;
+            if (gm.StageIndex != cStage || remain != cRemain || gm.Benchmark != cBench)
             {
-                cWave = gm.Wave; cRemain = remain;
+                cStage = gm.StageIndex; cRemain = remain; cBench = gm.Benchmark;
                 sb.Clear();
                 if (gm.Benchmark) sb.Append("BENCHMARK");
-                else sb.Append("WAVE ").Append(cWave);
-                sb.Append("    <size=26>ENEMIES ").Append(remain).Append("</size>");
+                else sb.Append("STAGE ").Append(gm.Stage.Number).Append("  <color=#ffcc44>").Append(gm.Stage.Name).Append("</color>");
+                sb.Append("    <size=24>ALIVE ").Append(remain).Append("</size>");
                 waveText.text = sb.ToString();
             }
 
-            if (ws.TotalKills != cKills || ws.Tier != cTier || ws.KillsTowardNext != cToward)
+            int seconds = gm.BossActive || gm.StageCleared ? -2 : Mathf.CeilToInt(gm.TimeToBoss);
+            if (seconds != cSeconds)
             {
-                cKills = ws.TotalKills; cTier = ws.Tier; cToward = ws.KillsTowardNext;
+                cSeconds = seconds;
                 sb.Clear();
-                sb.Append("KILLS ").Append(cKills).Append('\n');
-                if (ws.IsMaxTier) sb.Append("<color=#ffcc44>MAX WEAPON</color>");
-                else sb.Append("NEXT  <color=#ffcc44>").Append(ws.NextWeaponName).Append("</color>  in ")
-                       .Append(ws.KillsNeeded - ws.KillsTowardNext).Append(" kills");
+                if (seconds >= 0)
+                {
+                    sb.Append("<size=22>BOSS IN</size>  ");
+                    AppendClock(seconds);
+                    timerText.color = seconds <= 30 ? new Color(1f, 0.4f, 0.3f) : Color.white;
+                }
+                timerText.text = sb.ToString();
+            }
+
+            bool bossShown = gm.BossActive;
+            int bossHp = bossShown ? gm.Boss.Hp : -1;
+            if (bossShown != cBossShown || bossHp != cBossHp)
+            {
+                if (bossShown != cBossShown)
+                {
+                    cBossShown = bossShown;
+                    bossNameText.enabled = bossBg.enabled = bossFill.enabled = bossShown;
+                    if (bossShown) bossNameText.text = gm.Boss.Def.Title;
+                }
+                cBossHp = bossHp;
+                if (bossShown)
+                {
+                    bossFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)bossHp / Mathf.Max(1, gm.Boss.MaxHp)), 1f);
+                    bossFill.rectTransform.sizeDelta = Vector2.zero;
+                }
+            }
+
+            // ---- 킬 / 콤보
+            var combo = ComboSystem.I;
+            int comboNow = combo != null ? combo.Combo : 0;
+            int best = combo != null ? combo.BestCombo : 0;
+            if (ws.TotalKills != cKills || best != cBest)
+            {
+                cKills = ws.TotalKills; cBest = best;
+                sb.Clear();
+                sb.Append("KILLS ").Append(cKills).Append('\n').Append("<size=20>BEST COMBO ").Append(best).Append("</size>");
                 killsText.text = sb.ToString();
+            }
+            if (comboNow != cCombo)
+            {
+                if (comboNow > cCombo) comboPunch = 1f;
+                cCombo = comboNow;
+                RefreshCombo(combo);
             }
 
             int slotNow = ws.CurrentSlot;
-            if (slotNow != cSlot || ws.Grenades != cGren || ws.Tier != cSlotsTier)
+            if (slotNow != cSlot || ws.Grenades != cGren)
             {
-                cSlotsTier = ws.Tier;
                 cSlot = slotNow; cGren = ws.Grenades;
                 sb.Clear();
                 AppendSlot(1, ws.Primary.Def.Name, slotNow == 0);
@@ -316,6 +378,41 @@ namespace ProfileTest
                 AppendSlot(3, "GRENADE x" + cGren, slotNow == 2);
                 slotsText.text = sb.ToString();
             }
+        }
+
+        void AppendClock(int seconds)
+        {
+            int m = seconds / 60, sec = seconds % 60;
+            sb.Append(m).Append(':');
+            if (sec < 10) sb.Append('0');
+            sb.Append(sec);
+        }
+
+        void RefreshCombo(ComboSystem combo)
+        {
+            int c = combo != null ? combo.Combo : 0;
+            sb.Clear();
+            if (c > 0)
+            {
+                string color = combo.Level >= 3 ? "#ff6644" : combo.Level >= 1 ? "#ffcc44" : "#ffffff";
+                sb.Append("<size=64><color=").Append(color).Append('>').Append(c).Append("</color></size> COMBO");
+            }
+            comboText.text = sb.ToString();
+
+            sb.Clear();
+            if (combo != null && combo.Level > 0)
+            {
+                int lv = combo.Level;
+                sb.Append("<color=#ffcc44>BUFF Lv.").Append(lv).Append("</color>   ATK +").Append(Mathf.RoundToInt((combo.DamageMultiplier - 1f) * 100f))
+                  .Append("%   RATE +").Append(Mathf.RoundToInt((combo.FireRateMultiplier - 1f) * 100f))
+                  .Append("%   MOVE +").Append(Mathf.RoundToInt((combo.MoveMultiplier - 1f) * 100f)).Append('%');
+                sb.Append("\n<size=18><color=#aaaaaa>next Lv in ").Append(combo.ToNextLevel).Append("   (taking damage resets)</color></size>");
+            }
+            else if (c > 0)
+            {
+                sb.Append("<size=18><color=#aaaaaa>BUFF at ").Append(ComboSystem.ComboPerLevel).Append(" combo  (").Append(combo.ToNextLevel).Append(" left)</color></size>");
+            }
+            buffText.text = sb.ToString();
         }
 
         void AppendSlot(int key, string name, bool selected)
@@ -341,18 +438,35 @@ namespace ProfileTest
                     overlayText.text = "<size=60>PAUSED</size>\n\n<size=36>CLICK TO RESUME</size>\n\n" + Controls;
                     break;
                 case GameManager.State.GameOver:
-                    overlayText.text = "<size=72><color=#ff5544>YOU DIED</color></size>\n\n<size=34>WAVE " + gm.Wave +
-                                       "   KILLS " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
+                    overlayText.text = "<size=72><color=#ff5544>YOU DIED</color></size>\n\n<size=34>STAGE " + gm.Stage.Number + "  " + gm.Stage.Name +
+                                       "   " + Clock(gm.StageTime) + "\nKILLS " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
+                                       "   BEST COMBO " + (ComboSystem.I != null ? ComboSystem.I.BestCombo : 0) +
                                        "</size>\n\n<size=36>PRESS  R  OR  ENTER  TO RESTART</size>";
+                    break;
+                case GameManager.State.Victory:
+                    overlayText.text = "<size=80><color=#66ff88>ALL STAGES CLEAR</color></size>\n<size=30>Wasteland - Abandoned Forest - Alien Planet</size>\n\n<size=34>TIME " +
+                                       Clock(gm.RunTime) + "   KILLS " + (WeaponSystem.I != null ? WeaponSystem.I.TotalKills : 0) +
+                                       "   BEST COMBO " + (ComboSystem.I != null ? ComboSystem.I.BestCombo : 0) +
+                                       "</size>\n\n<size=36>PRESS  R  OR  ENTER  TO PLAY AGAIN</size>";
                     break;
             }
         }
 
+        static string Clock(float seconds)
+        {
+            int s = Mathf.FloorToInt(seconds);
+            return (s / 60) + ":" + (s % 60).ToString("00");
+        }
+
         const string Controls =
-            "<size=22>WASD move   SPACE jump   SHIFT sprint   MOUSE aim   LMB fire   R reload\n" +
-            "1 primary   2 secondary   3 grenade   G quick grenade   ESC pause\n\n" +
+            "<size=22>SURVIVE 5 MINUTES - KILL THE BOSS - CLEAR 3 STAGES\n" +
+            "Kill without getting hit: every 100 COMBO = ATK / FIRE RATE / MOVE SPEED UP (resets when hit)\n" +
+            "Hearts drop from monsters (5%): +25 HP\n\n" +
+            "WASD move   SPACE jump   SHIFT sprint   MOUSE aim   LMB fire   R reload\n" +
+            "1 rifle   2 magnum   3 grenade   G quick grenade   ESC pause\n" +
             "Q  EX SKILL: PHOTON CANNON (every 100 kills)\n\n" +
-            "TAB stats   F1 all optimizations   F2~F10 single toggles   F11 benchmark (30s)   F12 +50 enemies   K fill EX (test)</size>";
+            "TAB stats   F1 all optimizations   F2~F10 single toggles   F11 benchmark (30s)   F12 +50 enemies\n" +
+            "test keys:  K fill EX   B skip to boss / kill boss</size>";
 
         void RefreshOptText()
         {
@@ -425,6 +539,12 @@ namespace ProfileTest
             {
                 var c = hitColor; c.a = hitA;
                 for (int i = 0; i < 4; i++) hitBars[i].color = c;
+            }
+
+            if (comboPunch > 0f)
+            {
+                comboPunch = Mathf.MoveTowards(comboPunch, 0f, Time.deltaTime * 6f);
+                comboText.rectTransform.localScale = Vector3.one * (1f + comboPunch * 0.18f);
             }
 
             if (vignetteAlpha > 0f || vignette.color.a > 0f)

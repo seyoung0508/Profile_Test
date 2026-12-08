@@ -20,6 +20,7 @@ namespace ProfileTest
         public PlayerHealth Health { get; private set; }
         public WeaponSystem Weapons { get; private set; }
         public PhotonCannon Photon { get; private set; }
+        public ComboSystem Combo { get; private set; }
 
         /// <summary>EX 스킬 사용 중 이동/시점 감속 배율</summary>
         public float MoveMultiplier = 1f;
@@ -74,6 +75,8 @@ namespace ProfileTest
             camGo.AddComponent<AudioListener>();
 
             Health = gameObject.AddComponent<PlayerHealth>();
+            Combo = gameObject.AddComponent<ComboSystem>();
+            Combo.Init(Health);
             Weapons = gameObject.AddComponent<WeaponSystem>();
             Weapons.Init(this);
             Photon = gameObject.AddComponent<PhotonCannon>();
@@ -83,6 +86,18 @@ namespace ProfileTest
         void OnDestroy()
         {
             if (I == this) I = null;
+        }
+
+        /// <summary>스테이지 이동: CharacterController 를 잠시 끄고 위치/방향 설정</summary>
+        public void Teleport(Vector3 position, float yawDegrees)
+        {
+            cc.enabled = false;
+            transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yawDegrees, 0f));
+            cc.enabled = true;
+            yaw = yawDegrees;
+            pitch = 0f;
+            vy = 0f;
+            planar = Vector3.zero;
         }
 
         public void AddRecoil(float degrees)
@@ -129,7 +144,7 @@ namespace ProfileTest
             float speed = input && GameInput.SprintHeld && mv.y > 0f ? sprintSpeed : walkSpeed;
             Vector3 wish = (transform.right * mv.x + transform.forward * mv.y);
             if (wish.sqrMagnitude > 1f) wish.Normalize();
-            wish *= speed * MoveMultiplier;
+            wish *= speed * MoveMultiplier * ComboSystem.Move;   // 콤보 버프: 이동속도
 
             Grounded = cc.isGrounded;
             if (Grounded && vy < 0f) vy = -2f;

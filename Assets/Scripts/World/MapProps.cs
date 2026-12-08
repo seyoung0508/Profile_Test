@@ -3,11 +3,24 @@ using UnityEngine;
 namespace ProfileTest
 {
     /// <summary>
-    /// 씬에 배치된 맵 정보(에디터 메뉴 ProfileTest > Setup 이 자동 생성).
+    /// 스테이지 맵 하나(에디터 메뉴 ProfileTest > Setup 이 Stage1~3 루트를 자동 생성).
+    /// 현재 스테이지의 루트만 활성화되고, 환경(하늘/안개/환경광)을 적용한다.
     /// 렌더링/물리 최적화 토글을 맵 오브젝트에 적용한다.
     /// </summary>
     public partial class MapProps : MonoBehaviour
     {
+        [Header("Stage")]
+        public int stageNumber = 1;
+        public Material skybox;
+        public Color fogColor = new Color(0.33f, 0.36f, 0.42f);
+        public float fogStart = 25f;
+        public float fogEnd = 130f;
+        public Color ambientSky = new Color(0.36f, 0.4f, 0.5f);
+        public Color ambientEquator = new Color(0.25f, 0.25f, 0.28f);
+        public Color ambientGround = new Color(0.12f, 0.11f, 0.1f);
+        public Transform bossSpawn;
+
+        [Header("Content")]
         public Transform playerSpawn;
         public Transform[] spawnPoints;
         public Transform staticRoot;     // 움직이지 않는 지오메트리 (Static Batching 대상)
@@ -21,6 +34,26 @@ namespace ProfileTest
         bool staticBatched;
 
         void Awake() => CaptureOriginals();
+
+        /// <summary>이 스테이지로 전환: 루트 활성화 + 하늘/안개/환경광/태양 적용</summary>
+        public void Activate()
+        {
+            gameObject.SetActive(true);
+            if (skybox != null) RenderSettings.skybox = skybox;
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = fogColor;
+            RenderSettings.fogStartDistance = fogStart;
+            RenderSettings.fogEndDistance = fogEnd;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ambientSky;
+            RenderSettings.ambientEquatorColor = ambientEquator;
+            RenderSettings.ambientGroundColor = ambientGround;
+            if (sun != null) RenderSettings.sun = sun;
+            DynamicGI.UpdateEnvironment();
+        }
+
+        public void Deactivate() => gameObject.SetActive(false);
 
         void CaptureOriginals()
         {

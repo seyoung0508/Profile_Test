@@ -94,11 +94,19 @@ namespace ProfileTest
             return e;
         }
 
-        public void OnEnemyKilled(Enemy e)
+        public void OnEnemyKilled(Enemy e, bool notify = true)
         {
             AliveCount = Mathf.Max(0, AliveCount - 1);
+            if (!notify) return;
             if (WeaponSystem.I != null) WeaponSystem.I.RegisterKill();
             Killed?.Invoke(e);
+        }
+
+        /// <summary>살아 있는 몬스터 전부 쓰러뜨리기 (이벤트 없음, 스테이지 클리어 연출)</summary>
+        public void DismissAll()
+        {
+            for (int i = active.Count - 1; i >= 0; i--)
+                if (active[i] != null && active[i].Alive) active[i].Dismiss();
         }
 
         public void Despawn(Enemy e)

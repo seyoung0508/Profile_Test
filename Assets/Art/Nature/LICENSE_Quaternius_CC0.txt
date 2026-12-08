@@ -1,0 +1,4 @@
+Ultimate Stylized Nature Pack by Quaternius (https://quaternius.com) - CC0 1.0 Universal (public domain).
+Files taken from the MIT-licensed Godot wrapper repository walterpalladino/godot-quaternius-ultimate-stylized-nature
+(ultimate-stylized-nature/sources/FBX + Textures). Textures were downscaled to 1024/512 and renamed T_Nat_*.png.
+Used: Rock_1-5, DeadTree_1-8/10, PineTree_1-5, Bush, Bush_Small, Grass_Large, Grass_Small.

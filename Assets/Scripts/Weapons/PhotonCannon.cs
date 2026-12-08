@@ -510,7 +510,7 @@ namespace ProfileTest
                     {
                         if (!enemy.Alive || !hitThisTick.Add(enemy)) continue;
                         Vector3 p = enemy.transform.position + Vector3.up * enemy.Def.Height * enemy.Def.Scale * 0.6f;
-                        bool killed = enemy.TakeDamage(TickDamage, p, dir);
+                        bool killed = enemy.TakeDamage(Mathf.RoundToInt(TickDamage * ComboSystem.Damage), p, dir);
                         EmitBurst(p, killed ? 40 : 6);
                         Hud.I?.HitMarker(killed, false);
                         continue;

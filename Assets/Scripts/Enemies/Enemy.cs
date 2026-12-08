@@ -48,9 +48,20 @@ namespace ProfileTest
             root.transform.SetParent(parent, false);
 
             var capsule = root.AddComponent<CapsuleCollider>();
-            capsule.height = def.Height * def.Scale;
-            capsule.radius = def.Radius * def.Scale;
-            capsule.center = new Vector3(0f, capsule.height * 0.5f, 0f);
+            if (def.HitboxAlongZ)
+            {
+                // 몸이 앞뒤로 긴 보스(호랑이/외계생물): 캡슐을 Z 방향으로 눕힌다
+                capsule.direction = 2;
+                capsule.radius = def.Radius * def.Scale;
+                capsule.height = def.HitboxLength * def.Scale;
+                capsule.center = new Vector3(0f, def.HitboxCenterY, def.HitboxCenterZ) * def.Scale;
+            }
+            else
+            {
+                capsule.height = def.Height * def.Scale;
+                capsule.radius = def.Radius * def.Scale;
+                capsule.center = new Vector3(0f, capsule.height * 0.5f, 0f);
+            }
 
             var rb = root.AddComponent<Rigidbody>();
             rb.isKinematic = true;
@@ -65,6 +76,7 @@ namespace ProfileTest
             agent.angularSpeed = 540f;
             agent.stoppingDistance = def.AttackRange * 0.75f;
             agent.autoBraking = false;
+            if (def.IsBoss) agent.avoidancePriority = 10; // 보스는 잡몹을 밀고 지나감
 
             var prefab = Resources.Load<GameObject>("Monsters/" + def.Model);
             GameObject modelGo;
@@ -143,7 +155,7 @@ namespace ProfileTest
             agent.enabled = true;
             agent.Warp(position);
             agent.speed = Def.Speed * Random.Range(0.9f, 1.1f);
-            agent.avoidancePriority = Random.Range(30, 70);
+            agent.avoidancePriority = Def.IsBoss ? 10 : Random.Range(30, 70);
             agent.isStopped = false;
             if (anim != null) anim.enabled = true;
 
@@ -264,6 +276,7 @@ namespace ProfileTest
 
         public bool IsHeadshot(Vector3 point)
         {
+            if (Def.IsBoss) return false;
             return point.y > transform.position.y + Def.Height * Def.Scale * 0.78f;
         }
 
@@ -283,7 +296,7 @@ namespace ProfileTest
                 lastHurtSoundTime = Time.time;
                 AudioManager.I?.Play("SFX_EnemyHurt", point, 0.5f, Random.Range(0.85f, 1.2f));
             }
-            if (hasHitState && amount >= 30 && Time.time >= animLockUntil)
+            if (hasHitState && amount >= Def.HitReactDamage && Time.time >= animLockUntil)
             {
                 currentAnim = 0;
                 PlayAnim(HitHash);
@@ -293,7 +306,14 @@ namespace ProfileTest
             return false;
         }
 
-        void Die()
+        /// <summary>스테이지 클리어 시 남은 몬스터 정리: 킬/콤보/드랍 이벤트 없이 죽는 모션만</summary>
+        public void Dismiss()
+        {
+            if (!Alive) return;
+            Die(false);
+        }
+
+        void Die(bool notify = true)
         {
             Alive = false;
             Hp = 0;
@@ -303,8 +323,8 @@ namespace ProfileTest
             currentAnim = 0;
             PlayAnim(DeathHash);
             AudioManager.I?.Play("SFX_EnemyDeath", transform.position, 0.7f, Random.Range(0.85f, 1.1f));
-            despawnAt = Time.time + 2.2f;
-            mgr.OnEnemyKilled(this);
+            despawnAt = Time.time + Def.CorpseSeconds;
+            mgr.OnEnemyKilled(this, notify);
         }
 
         /// <summary>풀로 돌아가기 직전 정리</summary>

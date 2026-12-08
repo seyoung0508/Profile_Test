@@ -40,11 +40,27 @@ namespace ProfileTest
             healthText.text = string.Format("{0}<size=32> / {1}</size>", h.Current, h.Max);
             healthText.color = h.Current <= 30 ? new Color(1f, 0.35f, 0.3f) : h.Current <= 60 ? Yellow : new Color(0.6f, 1f, 0.6f);
 
-            waveText.text = (gm.Benchmark ? "BENCHMARK" : "WAVE " + gm.Wave) + "    <size=26>ENEMIES " + gm.EnemiesRemaining + "</size>";
+            waveText.text = (gm.Benchmark ? "BENCHMARK" : "STAGE " + gm.Stage.Number + "  <color=#ffcc44>" + gm.Stage.Name + "</color>") +
+                            "    <size=24>ALIVE " + gm.AliveCount + "</size>";
+            int sec = Mathf.CeilToInt(gm.TimeToBoss);
+            timerText.text = gm.BossActive || gm.StageCleared ? "" : string.Format("<size=22>BOSS IN</size>  {0}:{1:00}", sec / 60, sec % 60);
+            timerText.color = sec <= 30 ? new Color(1f, 0.4f, 0.3f) : Color.white;
+            bool bossShown = gm.BossActive;
+            bossNameText.enabled = bossBg.enabled = bossFill.enabled = bossShown;
+            if (bossShown)
+            {
+                bossNameText.text = gm.Boss.Def.Title;
+                bossFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)gm.Boss.Hp / Mathf.Max(1, gm.Boss.MaxHp)), 1f);
+                bossFill.rectTransform.sizeDelta = Vector2.zero;
+            }
 
-            killsText.text = "KILLS " + ws.TotalKills + "\n" + (ws.IsMaxTier
-                ? "<color=#ffcc44>MAX WEAPON</color>"
-                : "NEXT  <color=#ffcc44>" + ws.NextWeaponName + "</color>  in " + (ws.KillsNeeded - ws.KillsTowardNext) + " kills");
+            var combo = player.GetComponent<ComboSystem>();
+            killsText.text = "KILLS " + ws.TotalKills + "\n<size=20>BEST COMBO " + combo.BestCombo + "</size>";
+            comboText.text = combo.Combo > 0 ? "<size=64>" + combo.Combo + "</size> COMBO" : "";
+            buffText.text = combo.Level > 0
+                ? string.Format("<color=#ffcc44>BUFF Lv.{0}</color>   ATK +{1:0}%   RATE +{2:0}%   MOVE +{3:0}%\n<size=18><color=#aaaaaa>next Lv in {4}   (taking damage resets)</color></size>",
+                    combo.Level, (combo.DamageMultiplier - 1f) * 100f, (combo.FireRateMultiplier - 1f) * 100f, (combo.MoveMultiplier - 1f) * 100f, combo.ToNextLevel)
+                : combo.Combo > 0 ? "<size=18><color=#aaaaaa>BUFF at " + ComboSystem.ComboPerLevel + " combo  (" + combo.ToNextLevel + " left)</color></size>" : "";
 
             string s = "";
             s += Slot(1, ws.Primary.Def.Name, ws.CurrentSlot == 0) + "     ";
@@ -53,7 +69,7 @@ namespace ProfileTest
             slotsText.text = s;
 
             // 매번 잘못된 캐시로 만들어서 최적화 모드로 돌아갈 때 전부 다시 그리게 함
-            cMag = cRes = int.MinValue; cHp = cWave = cKills = cTier = cSlot = cSlotsTier = cAmmoTier = -1;
+            cMag = cRes = int.MinValue; cHp = cStage = cKills = cBest = cSlot = cSeconds = cBossHp = cCombo = -1; cBossShown = !gm.BossActive;
         }
 
         static string Slot(int key, string name, bool selected)

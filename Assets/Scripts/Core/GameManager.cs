@@ -1,41 +1,49 @@
+using System.Collections;
 using UnityEngine;
-using UnityEngine.AI;
 using UnityEngine.SceneManagement;
 
 namespace ProfileTest
 {
     /// <summary>
-    /// 게임 진입점. 씬의 "GameManager" 오브젝트에 붙어 있으며 시스템/플레이어/HUD 를 생성하고 웨이브를 진행한다.
+    /// 게임 진입점. 씬의 "GameManager" 오브젝트에 붙어 있으며 시스템/플레이어/HUD 를 생성하고 스테이지를 진행한다.
+    ///  - 스테이지 3개 (황야 → 버려진 숲 → 외계 행성), 각 스테이지 맵은 씬의 Stage{n} 루트(MapProps)
+    ///  - 몬스터는 시간에 따라 지수함수로 늘어난다 (SpawnCurve)
+    ///  - 5분 버티면 보스 등장, 보스를 잡으면 스테이지 클리어 → 다음 스테이지
     /// </summary>
     public class GameManager : MonoBehaviour
     {
         public static GameManager I { get; private set; }
 
-        public enum State { Title, Playing, Paused, GameOver }
-
-        [Header("Waves")]
-        public int baseEnemies = 6;
-        public int enemiesPerWave = 4;
-        public int maxAliveBase = 40;
-        public float breakSeconds = 6f;
+        public enum State { Title, Playing, Paused, GameOver, Victory }
 
         [Header("Benchmark (F11)")]
         public int benchmarkEnemies = 120;
         public float benchmarkSeconds = 30f;
 
         public State CurrentState { get; private set; } = State.Title;
-        public bool InputEnabled => CurrentState == State.Playing;
-        public int Wave { get; private set; }
-        public int EnemiesRemaining => toSpawn + (enemies != null ? enemies.AliveCount : 0);
+        public bool InputEnabled => CurrentState == State.Playing && !transitioning;
         public bool Benchmark { get; private set; }
 
+        // ---- 스테이지 상태 (HUD 가 읽음)
+        public int StageIndex { get; private set; }
+        public StageDef Stage => StageDefs.All[StageIndex];
+        public float StageTime { get; private set; }
+        public float TimeToBoss => Mathf.Max(0f, SpawnCurve.StageSeconds - StageTime);
+        public Enemy Boss { get; private set; }
+        public bool BossActive => Boss != null && Boss.Alive;
+        public bool StageCleared { get; private set; }
+        public int AliveCount => enemies != null ? enemies.AliveCount : 0;
+        public float CurrentSpawnRate => bossSpawned ? SpawnCurve.BossPhaseRate : SpawnCurve.Rate(StageTime);
+        public float RunTime { get; private set; }
+
+        MapProps[] maps;
         MapProps map;
         EnemyManager enemies;
+        ItemManager items;
         RenderingTuner tuner;
         PlayerController player;
-        int toSpawn;
-        float nextSpawnTime, spawnInterval = 1f, breakUntil = -1f;
-        int pumpkinsThisWave;
+        float spawnAccumulator;
+        bool bossSpawned, transitioning;
 
         // 벤치마크 측정
         float benchEnd, benchAccum, benchWorst;
@@ -53,7 +61,11 @@ namespace ProfileTest
             Application.targetFrameRate = -1;
             SavePhysicsSettings();
 
-            map = FindFirstObjectByType<MapProps>();
+            maps = FindObjectsByType<MapProps>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            System.Array.Sort(maps, (x, y) => x.stageNumber.CompareTo(y.stageNumber));
+            for (int i = 1; i < maps.Length; i++) maps[i].Deactivate();
+            map = maps.Length > 0 ? maps[0] : null;
+            if (map != null) map.Activate();
             foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None)) cam.gameObject.SetActive(false);
 
             var systems = new GameObject("Systems");
@@ -62,9 +74,10 @@ namespace ProfileTest
             systems.AddComponent<FxManager>();
             systems.AddComponent<PerfStats>();
             tuner = systems.AddComponent<RenderingTuner>();
-            EnsureNavMesh();
+            EnsureNavMesh(map);
             enemies = systems.AddComponent<EnemyManager>();
             enemies.Killed += OnEnemyKilled;
+            items = systems.AddComponent<ItemManager>();
 
             Vector3 spawn = map != null && map.playerSpawn != null ? map.playerSpawn.position : new Vector3(0f, 0.1f, -20f);
             float yaw = map != null && map.playerSpawn != null ? map.playerSpawn.eulerAngles.y : 0f;
@@ -84,18 +97,23 @@ namespace ProfileTest
             if (I == this) I = null;
         }
 
-        void EnsureNavMesh()
+        static void EnsureNavMesh(MapProps m)
         {
-            var tri = NavMesh.CalculateTriangulation();
-            if (tri.vertices != null && tri.vertices.Length > 0) return;
-            // 씬에 구운 NavMesh 가 없으면 런타임에 굽는다
-            if (map != null && map.navMeshSurface != null)
+            if (m == null || m.navMeshSurface == null)
             {
-                var m = map.navMeshSurface.GetType().GetMethod("BuildNavMesh");
-                if (m != null) m.Invoke(map.navMeshSurface, null);
-                Debug.Log("[ProfileTest] NavMesh built at runtime.");
+                Debug.LogWarning("[ProfileTest] No NavMeshSurface in scene. Run menu ProfileTest > 1. Setup Project.");
+                return;
             }
-            else Debug.LogWarning("[ProfileTest] No NavMesh in scene. Run menu ProfileTest > 1. Setup Project.");
+            // 에디터에서 구운 데이터가 없으면 런타임에 굽는다 (Unity.AI.Navigation 을 직접 참조하지 않기 위해 리플렉션)
+            var type = m.navMeshSurface.GetType();
+            var data = type.GetProperty("navMeshData")?.GetValue(m.navMeshSurface);
+            if (data != null) return;
+            var build = type.GetMethod("BuildNavMesh");
+            if (build != null)
+            {
+                build.Invoke(m.navMeshSurface, null);
+                Debug.Log("[ProfileTest] NavMesh built at runtime for stage " + m.stageNumber);
+            }
         }
 
         // ------------------------------------------------------------------ optimization
@@ -155,12 +173,13 @@ namespace ProfileTest
             switch (CurrentState)
             {
                 case State.Title:
-                    if (GameInput.FireDown) { SetState(State.Playing); StartWave(1); }
+                    if (GameInput.FireDown) { SetState(State.Playing); BeginStage(0); }
                     break;
                 case State.Paused:
                     if (GameInput.FireDown) SetState(State.Playing);
                     break;
                 case State.GameOver:
+                case State.Victory:
                     if (GameInput.ReloadDown || GameInput.EnterDown)
                         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
                     break;
@@ -168,7 +187,7 @@ namespace ProfileTest
                     if (GameInput.EscapeDown) { SetState(State.Paused); break; }
                     // 에디터에서 Esc 등으로 커서 잠금이 풀린 경우
                     if (Cursor.lockState != CursorLockMode.Locked && Application.isFocused) SetState(State.Paused);
-                    UpdateWaves();
+                    UpdateStage(Time.deltaTime);
                     break;
             }
 
@@ -181,62 +200,133 @@ namespace ProfileTest
             if (GameInput.FKeyDown(1)) Opt.SetAll(!Opt.AllOn);
             for (int i = 0; i < Opt.Count; i++)
                 if (GameInput.FKeyDown(i + 2)) Opt.Toggle((OptFlag)i);
-            if (GameInput.FKeyDown(11) && !Benchmark && CurrentState != State.GameOver) StartBenchmark();
+            if (GameInput.FKeyDown(11) && !Benchmark && CurrentState != State.GameOver && !transitioning) StartBenchmark();
             if (GameInput.FKeyDown(12) && CurrentState == State.Playing) SpawnRing(50, 12f, 30f);
+            if (GameInput.DebugBossDown && CurrentState == State.Playing && !Benchmark && !transitioning)
+            {
+                // 테스트용: 1번 = 보스까지 시간 건너뛰기, 2번 = 보스 처치
+                if (!bossSpawned) StageTime = SpawnCurve.StageSeconds;
+                else if (BossActive) Boss.TakeDamage(Boss.Hp, Boss.transform.position + Vector3.up * 2f, Vector3.forward);
+            }
         }
 
-        // ------------------------------------------------------------------ waves
+        // ------------------------------------------------------------------ stages
 
-        void StartWave(int n)
+        MapProps MapFor(int stageIndex)
         {
-            Wave = n;
-            toSpawn = baseEnemies + n * enemiesPerWave;
-            spawnInterval = Mathf.Max(0.2f, 1.0f - n * 0.07f);
-            nextSpawnTime = Time.time + 1.5f;
-            pumpkinsThisWave = 0;
-            breakUntil = -1f;
-            Hud.I?.ShowMessage("WAVE " + n, 2.5f);
+            if (maps == null || maps.Length == 0) return null;
+            return maps[Mathf.Clamp(stageIndex, 0, maps.Length - 1)];
+        }
+
+        void BeginStage(int index)
+        {
+            StageIndex = index;
+            StageTime = 0f;
+            spawnAccumulator = 0f;
+            bossSpawned = false;
+            Boss = null;
+            StageCleared = false;
+            var st = Stage;
+            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   SURVIVE 5:00</size>", 4f);
             AudioManager.I?.Play("SFX_WaveStart", player.transform.position, 0.8f, 1f, false);
         }
 
-        void UpdateWaves()
+        void UpdateStage(float dt)
         {
-            if (Benchmark) return;
-            if (breakUntil > 0f)
+            if (Benchmark || transitioning || StageCleared) return;
+            RunTime += dt;
+            StageTime += dt;
+
+            if (!bossSpawned && StageTime >= SpawnCurve.StageSeconds) SpawnBoss();
+
+            // 지수 스폰: 누적기에 r(t)·dt 를 더하고 1 이 넘을 때마다 한 마리
+            int maxAlive = bossSpawned ? SpawnCurve.EndMaxAlive / 2 : SpawnCurve.MaxAlive(StageTime);
+            spawnAccumulator += CurrentSpawnRate * dt;
+            int guard = 0;
+            while (spawnAccumulator >= 1f && enemies.AliveCount < maxAlive && guard++ < 8)
             {
-                if (Time.time >= breakUntil) StartWave(Wave + 1);
-                return;
+                SpawnOne(SpawnCurve.Pick(StageTime), true);
+                spawnAccumulator -= 1f;
             }
-            int maxAlive = maxAliveBase + Wave * 2;
-            if (toSpawn > 0 && Time.time >= nextSpawnTime && enemies.AliveCount < maxAlive)
+            if (enemies.AliveCount >= maxAlive) spawnAccumulator = Mathf.Min(spawnAccumulator, 1f);
+
+            if (bossSpawned && Boss != null && !Boss.Alive) OnBossKilled();
+        }
+
+        void SpawnBoss()
+        {
+            var def = Stage.Boss;
+            Vector3 p = map != null && map.bossSpawn != null ? map.bossSpawn.position : PickSpawnPoint(true);
+            var e = enemies.Spawn(def, p, 1f);
+            if (e == null) e = enemies.Spawn(def, PickSpawnPoint(true), 1f);
+            if (e == null) return; // 다음 프레임에 다시 시도
+            Boss = e;
+            bossSpawned = true;
+            Hud.I?.ShowMessage("<color=#ff5544>WARNING</color>   BOSS APPEARED\n<size=30>" + def.Title + "</size>", 4f);
+            AudioManager.I?.Play("SFX_BossRoar", player.transform.position, 1f, 1f, false);
+            player.Shake(0.35f, 1.2f);
+        }
+
+        void OnBossKilled()
+        {
+            StageCleared = true;
+            enemies.DismissAll();
+            player.Health.HealFull();
+            bool last = StageIndex >= StageDefs.All.Length - 1;
+            AudioManager.I?.Play("SFX_StageClear", player.transform.position, 0.9f, 1f, false);
+            if (last)
             {
-                if (SpawnOne(PickEnemy(), true) != null) toSpawn--;
-                nextSpawnTime = Time.time + spawnInterval;
+                Hud.I?.ShowMessage("STAGE " + Stage.Number + " CLEAR!", 4f);
+                StartCoroutine(VictoryAfter(4f));
             }
-            else if (toSpawn == 0 && enemies.AliveCount == 0)
+            else
             {
-                breakUntil = Time.time + breakSeconds;
-                player.Health.Heal(25);
-                player.Weapons.OnWaveCleared();
-                Hud.I?.ShowMessage("WAVE " + Wave + " CLEARED   +25 HP  +1 GRENADE", 3f);
+                Hud.I?.ShowMessage("STAGE " + Stage.Number + " CLEAR!\n<size=28>HP restored  -  next: " + StageDefs.All[StageIndex + 1].Name + "</size>", 5f);
+                StartCoroutine(StageTransition(StageIndex + 1, 6f));
             }
         }
 
-        EnemyDef PickEnemy()
+        IEnumerator VictoryAfter(float delay)
         {
-            float r = Random.value;
-            int maxPumpkins = Wave % 5 == 0 ? 3 : 1;
-            if (Wave >= 4 && pumpkinsThisWave < maxPumpkins && r < 0.1f) { pumpkinsThisWave++; return EnemyDefs.Pumpkinhead; }
-            if (Wave >= 3 && r < 0.35f) return EnemyDefs.Ghost;
-            if (Wave >= 2 && r < 0.6f) return EnemyDefs.Skeleton;
-            return EnemyDefs.Zombie;
+            yield return new WaitForSeconds(delay);
+            SetState(State.Victory);
+        }
+
+        IEnumerator StageTransition(int next, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            transitioning = true;
+            for (float t = 0f; t < 1f; t += Time.unscaledDeltaTime / 0.8f) { Hud.I?.SetFade(t); yield return null; }
+            Hud.I?.SetFade(1f);
+
+            enemies.DespawnAll();
+            items.DespawnAll();
+            var old = map;
+            map = MapFor(next);
+            if (old != map)
+            {
+                if (old != null) old.Deactivate();
+                if (map != null) map.Activate();
+                EnsureNavMesh(map);
+            }
+            ApplyGlobalOptimization();
+            Vector3 spawn = map != null && map.playerSpawn != null ? map.playerSpawn.position : new Vector3(0f, 0.1f, -20f);
+            float yaw = map != null && map.playerSpawn != null ? map.playerSpawn.eulerAngles.y : 0f;
+            player.Teleport(spawn, yaw);
+            player.Weapons.OnStageCleared();
+            player.Health.HealFull();
+            BeginStage(next);
+            yield return new WaitForSeconds(0.3f);
+
+            for (float t = 1f; t > 0f; t -= Time.unscaledDeltaTime / 0.8f) { Hud.I?.SetFade(t); yield return null; }
+            Hud.I?.SetFade(0f);
+            transitioning = false;
         }
 
         Enemy SpawnOne(EnemyDef def, bool farFromPlayer)
         {
             Vector3 p = PickSpawnPoint(farFromPlayer);
-            float hpMul = 1f + (Mathf.Max(1, Wave) - 1) * 0.12f;
-            return enemies.Spawn(def, p, hpMul);
+            return enemies.Spawn(def, p, SpawnCurve.HpMultiplier(StageTime, Stage.Number));
         }
 
         Vector3 PickSpawnPoint(bool farFromPlayer)
@@ -248,8 +338,8 @@ namespace ProfileTest
                 {
                     var sp = map.spawnPoints[Random.Range(0, map.spawnPoints.Length)];
                     if (sp == null) continue;
-                    Vector3 p = sp.position + new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f));
-                    if (!farFromPlayer || (p - pp).sqrMagnitude > 15f * 15f) return p;
+                    Vector3 p = sp.position + new Vector3(Random.Range(-3f, 3f), 0f, Random.Range(-3f, 3f));
+                    if (!farFromPlayer || (p - pp).sqrMagnitude > 18f * 18f) return p;
                 }
             }
             Vector2 c = Random.insideUnitCircle.normalized * 30f;
@@ -267,7 +357,7 @@ namespace ProfileTest
             Vector3 c = player.transform.position;
             for (int i = 0; i < count; i++)
             {
-                var def = EnemyDefs.All[Random.Range(0, 3)];
+                var def = EnemyDefs.Regular[Random.Range(0, 3)];
                 if (Random.value < 0.05f) def = EnemyDefs.Pumpkinhead;
                 Vector2 d = Random.insideUnitCircle.normalized * Random.Range(minR, maxR);
                 enemies.Spawn(def, c + new Vector3(d.x, 0f, d.y), 1f);
@@ -278,7 +368,8 @@ namespace ProfileTest
 
         /// <summary>
         /// 동일한 조건으로 Before/After 를 캡처하기 위한 자동 시나리오:
-        /// 고정 시드, 무적, AK-47 무한 탄약 자동 사격, 제자리 회전, 적 120마리 유지, 30초.
+        /// 고정 시드, 무적, 돌격소총 무한 탄약 자동 사격, 제자리 회전, 적 120마리 유지, 30초.
+        /// 벤치마크 동안 스테이지 타이머는 멈춘다.
         /// </summary>
         void StartBenchmark()
         {
@@ -286,18 +377,17 @@ namespace ProfileTest
             Random.InitState(12345);
             Benchmark = true;
             enemies.DespawnAll();
-            toSpawn = 0;
-            breakUntil = -1f;
+            items.DespawnAll();
+            if (bossSpawned) { bossSpawned = false; Boss = null; } // 벤치마크 후 보스 다시 등장
             player.Health.GodMode = true;
             player.AutoRotate = true;
-            player.Weapons.SetTier(3);
             player.Weapons.InfiniteAmmo = true;
             player.Weapons.AutoFire = true;
             SpawnRing(benchmarkEnemies, 12f, 32f);
             benchEnd = Time.time + benchmarkSeconds;
             benchAccum = 0f; benchFrames = 0; benchWorst = 0f;
             Hud.I?.ShowMessage("BENCHMARK START (" + benchmarkSeconds + "s)", 2f);
-            Debug.Log("[ProfileTest] Benchmark start. Optimizations: " + (Opt.AllOn ? "ALL ON" : "partial/OFF"));
+            Debug.Log("[ProfileTest] Benchmark start. Stage " + Stage.Number + ". Optimizations: " + (Opt.AllOn ? "ALL ON" : "partial/OFF"));
         }
 
         void UpdateBenchmark()
@@ -322,8 +412,7 @@ namespace ProfileTest
             Debug.Log("[ProfileTest] " + result);
             Hud.I?.ShowMessage(result, 8f);
             enemies.DespawnAll();
-            if (Wave < 1) Wave = 1;
-            breakUntil = Time.time + 3f;
+            spawnAccumulator = 0f;
         }
     }
 }

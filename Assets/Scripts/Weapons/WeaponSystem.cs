@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProfileTest
 {
     /// <summary>
-    /// 무기 슬롯(1 주무기 / 2 보조무기 / 3 수류탄), 사격(히트스캔), 재장전, 킬 기반 무기 강화.
+    /// 무기 슬롯(1 주무기 돌격소총 / 2 보조무기 / 3 수류탄), 사격(히트스캔), 재장전. 콤보 버프(공격력/연사)를 적용한다.
     /// </summary>
     public partial class WeaponSystem : MonoBehaviour
     {
@@ -29,8 +29,6 @@ namespace ProfileTest
         public Slot Primary { get; private set; }
         public Slot Secondary { get; private set; }
         public int Grenades { get; private set; } = WeaponDefs.GrenadeStart;
-        public int Tier { get; private set; }
-        public int KillsTowardNext { get; private set; }
         public int TotalKills { get; private set; }
         public int CurrentSlot { get; private set; } = SlotPrimary;
         public bool Reloading => reloadEnd > 0f;
@@ -41,9 +39,6 @@ namespace ProfileTest
         public bool Suppressed { get; private set; } // EX 스킬 사용 중 총 사용 불가
 
         public Slot CurrentGun => CurrentSlot == SlotSecondary ? Secondary : Primary;
-        public bool IsMaxTier => Tier >= WeaponDefs.PrimaryTiers.Length - 1;
-        public int KillsNeeded => IsMaxTier ? 0 : WeaponDefs.KillsToUpgrade[Tier];
-        public string NextWeaponName => IsMaxTier ? "-" : WeaponDefs.PrimaryTiers[Tier + 1].Name;
 
         // ---- 내부
         PlayerController player;
@@ -65,7 +60,7 @@ namespace ProfileTest
             holder.SetParent(owner.Cam.transform, false);
             holder.localPosition = HolderBase;
 
-            Primary = new Slot(WeaponDefs.PrimaryTiers[0]);
+            Primary = new Slot(WeaponDefs.Rifle);
             Secondary = new Slot(WeaponDefs.Secondary);
             Equip(SlotPrimary, true);
         }
@@ -190,7 +185,7 @@ namespace ProfileTest
             {
                 var def = gun.Def;
                 if (!InfiniteAmmo) gun.Mag--;
-                nextFireTime = Time.time + 1f / def.RoundsPerSecond;
+                nextFireTime = Time.time + 1f / (def.RoundsPerSecond * ComboSystem.FireRate);
 
                 var camT = player.Cam.transform;
                 Vector3 origin = camT.position;
@@ -261,7 +256,8 @@ namespace ProfileTest
                 if (!enemy.Alive || enemy == lastEnemy) return false;
                 lastEnemy = enemy;
                 bool head = enemy.IsHeadshot(h.point);
-                int dmg = head ? def.Damage * 2 : def.Damage;
+                int baseDmg = Mathf.RoundToInt(def.Damage * ComboSystem.Damage);
+                int dmg = head ? baseDmg * 2 : baseDmg;
                 bool killed = enemy.TakeDamage(dmg, h.point, dir);
                 FxManager.I?.Impact(h.point, -dir, true);
                 Hud.I?.HitMarker(killed, head);
@@ -311,39 +307,16 @@ namespace ProfileTest
             }
         }
 
-        // ------------------------------------------------------------------ progression
+        // ------------------------------------------------------------------ stats
 
-        public void RegisterKill()
-        {
-            TotalKills++;
-            if (IsMaxTier) return;
-            KillsTowardNext++;
-            if (KillsTowardNext >= KillsNeeded) Upgrade();
-        }
+        public void RegisterKill() => TotalKills++;
 
-        void Upgrade()
+        /// <summary>스테이지 클리어 보상: 탄창/수류탄 보충</summary>
+        public void OnStageCleared()
         {
-            Tier++;
-            KillsTowardNext = 0;
-            Primary = new Slot(WeaponDefs.PrimaryTiers[Tier]);
-            Hud.I?.ShowMessage("WEAPON UPGRADE  >>  " + Primary.Def.Name, 2f);
-            AudioManager.I?.Play("SFX_Upgrade", player.transform.position, 0.8f, 1f, false);
-            Equip(SlotPrimary, true);
-        }
-
-        /// <summary>벤치마크/디버그용: 특정 단계로 바로 설정</summary>
-        public void SetTier(int tier)
-        {
-            Tier = Mathf.Clamp(tier, 0, WeaponDefs.PrimaryTiers.Length - 1);
-            KillsTowardNext = 0;
-            Primary = new Slot(WeaponDefs.PrimaryTiers[Tier]);
-            Equip(SlotPrimary, true);
-        }
-
-        public void OnWaveCleared()
-        {
-            Primary.Reserve = Primary.Def.ReserveMax;
-            Grenades = Mathf.Min(Grenades + 1, WeaponDefs.GrenadeMax);
+            Primary.Refill();
+            Secondary.Refill();
+            Grenades = Mathf.Min(Grenades + 2, WeaponDefs.GrenadeMax);
         }
 
         // ------------------------------------------------------------------ view model

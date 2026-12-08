@@ -3,7 +3,7 @@ using UnityEngine;
 namespace ProfileTest
 {
     /// <summary>
-    /// 1인칭 무기 모델을 기본 도형(Cube/Cylinder)으로 조립한다. 외부 에셋 없이 무기마다 실루엣이 다르게 보이도록.
+    /// 1인칭 무기 모델. 주무기 돌격소총은 FBX 모델(Resources/Weapons/Rifle), 보조무기/수류탄은 기본 도형으로 조립.
     /// 반환값: 총 루트, muzzle = 총구 위치.
     /// </summary>
     public static class ViewModelBuilder
@@ -45,18 +45,18 @@ namespace ProfileTest
         public static GameObject Build(GunShape shape, Transform parent, out Transform muzzle)
         {
             EnsureMaterials();
+            if (shape == GunShape.Rifle)
+            {
+                var model = BuildRifleModel(parent, out muzzle);
+                if (model != null) return model;
+            }
+
             var root = new GameObject("Gun_" + shape).transform;
             root.SetParent(parent, false);
             var m = new GameObject("Muzzle").transform;
             m.SetParent(root, false);
-
             switch (shape)
             {
-                case GunShape.Pistol:
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, 0.06f), new Vector3(0.035f, 0.04f, 0.2f), metal);
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.05f, 0f), new Vector3(0.03f, 0.1f, 0.045f), metal, new Vector3(-12, 0, 0));
-                    m.localPosition = new Vector3(0, 0.025f, 0.17f);
-                    break;
                 case GunShape.Magnum:
                     Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, 0.03f), new Vector3(0.04f, 0.05f, 0.12f), metal);
                     Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.015f, 0.02f), new Vector3(0.055f, 0.025f, 0.055f), metal, new Vector3(90, 0, 0));
@@ -64,58 +64,48 @@ namespace ProfileTest
                     Part(root, PrimitiveType.Cube, new Vector3(0, -0.06f, -0.02f), new Vector3(0.035f, 0.11f, 0.05f), wood, new Vector3(-15, 0, 0));
                     m.localPosition = new Vector3(0, 0.03f, 0.25f);
                     break;
-                case GunShape.Smg:
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, 0.06f), new Vector3(0.05f, 0.07f, 0.3f), metal);
-                    Barrel(root, new Vector3(0, 0.03f, 0.2f), 0.1f, 0.02f, metal);
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.08f, 0.1f), new Vector3(0.03f, 0.14f, 0.04f), metal);   // 탄창
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.06f, -0.03f), new Vector3(0.035f, 0.09f, 0.04f), metal, new Vector3(-12, 0, 0));
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, -0.14f), new Vector3(0.02f, 0.04f, 0.12f), accent); // 개머리
-                    m.localPosition = new Vector3(0, 0.03f, 0.31f);
-                    break;
-                case GunShape.Shotgun:
-                    Barrel(root, new Vector3(0, 0.035f, 0.05f), 0.55f, 0.03f, metal);
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.0f, 0.22f), new Vector3(0.05f, 0.045f, 0.18f), wood);     // 펌프
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, -0.02f), new Vector3(0.055f, 0.07f, 0.16f), metal);
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.02f, -0.22f), new Vector3(0.045f, 0.08f, 0.26f), wood, new Vector3(8, 0, 0));
-                    m.localPosition = new Vector3(0, 0.035f, 0.61f);
-                    break;
-                case GunShape.Rifle:
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, 0.04f), new Vector3(0.05f, 0.07f, 0.32f), metal);
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.01f, 0.27f), new Vector3(0.055f, 0.06f, 0.16f), wood);   // 핸드가드
-                    Barrel(root, new Vector3(0, 0.035f, 0.33f), 0.24f, 0.018f, metal);
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.1f, 0.13f), new Vector3(0.035f, 0.16f, 0.06f), metal, new Vector3(18, 0, 0)); // 바나나 탄창
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.06f, -0.06f), new Vector3(0.035f, 0.09f, 0.045f), wood, new Vector3(-12, 0, 0));
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.01f, -0.25f), new Vector3(0.045f, 0.08f, 0.26f), wood, new Vector3(6, 0, 0));
-                    m.localPosition = new Vector3(0, 0.035f, 0.58f);
-                    break;
-                case GunShape.Lmg:
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.03f, 0.05f), new Vector3(0.07f, 0.09f, 0.4f), metal);
-                    Barrel(root, new Vector3(0, 0.04f, 0.25f), 0.42f, 0.028f, metal);
-                    Part(root, PrimitiveType.Cube, new Vector3(-0.07f, -0.02f, 0.05f), new Vector3(0.09f, 0.1f, 0.12f), accent); // 탄통
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.1f, 0.05f), new Vector3(0.03f, 0.03f, 0.18f), metal);    // 손잡이
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.01f, -0.28f), new Vector3(0.05f, 0.09f, 0.26f), accent);
-                    m.localPosition = new Vector3(0, 0.04f, 0.68f);
-                    break;
-                case GunShape.Sniper:
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.01f, 0.02f), new Vector3(0.05f, 0.07f, 0.36f), accent);
-                    Barrel(root, new Vector3(0, 0.03f, 0.2f), 0.6f, 0.02f, metal);
-                    Barrel(root, new Vector3(0, 0.1f, -0.06f), 0.26f, 0.035f, metal); // 스코프
-                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.02f, -0.3f), new Vector3(0.05f, 0.1f, 0.28f), accent, new Vector3(5, 0, 0));
-                    m.localPosition = new Vector3(0, 0.03f, 0.81f);
-                    break;
-                case GunShape.Minigun:
-                    for (int i = 0; i < 6; i++)
-                    {
-                        float a = i * Mathf.PI / 3f;
-                        Barrel(root, new Vector3(Mathf.Cos(a) * 0.035f, 0.03f + Mathf.Sin(a) * 0.035f, 0.1f), 0.5f, 0.016f, metal);
-                    }
-                    Part(root, PrimitiveType.Cylinder, new Vector3(0, 0.03f, 0.02f), new Vector3(0.12f, 0.08f, 0.12f), accent, new Vector3(90, 0, 0));
-                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.0f, -0.18f), new Vector3(0.1f, 0.12f, 0.25f), metal);
-                    m.localPosition = new Vector3(0, 0.03f, 0.62f);
+                default: // 모델이 없을 때 대체 소총
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.02f, 0.05f), new Vector3(0.05f, 0.08f, 0.42f), metal);
+                    Barrel(root, new Vector3(0, 0.035f, 0.26f), 0.36f, 0.02f, metal);
+                    Part(root, PrimitiveType.Cube, new Vector3(0, -0.09f, 0.12f), new Vector3(0.035f, 0.16f, 0.06f), metal, new Vector3(12, 0, 0));
+                    Part(root, PrimitiveType.Cube, new Vector3(0, 0.0f, -0.24f), new Vector3(0.045f, 0.1f, 0.22f), accent);
+                    m.localPosition = new Vector3(0, 0.035f, 0.62f);
                     break;
             }
             muzzle = m;
             return root.gameObject;
+        }
+
+        /// <summary>Resources/Weapons/Rifle.fbx (Tools~/blender/build_static.py 로 제작) + 자식 "Muzzle" 위치</summary>
+        static GameObject BuildRifleModel(Transform parent, out Transform muzzle)
+        {
+            muzzle = null;
+            var prefab = Resources.Load<GameObject>("Weapons/Rifle");
+            if (prefab == null) return null;
+            var go = Object.Instantiate(prefab, parent, false);
+            go.name = "Gun_Rifle";
+            go.transform.localPosition = new Vector3(0f, -0.005f, 0.03f);
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one * 0.9f;
+            var mat = Mats.Get("M_Props", Color.white);
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++) mats[i] = mat;
+                r.sharedMaterials = mats;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                r.gameObject.layer = Layers.IgnoreRaycast;
+            }
+            foreach (var t in go.GetComponentsInChildren<Transform>(true))
+                if (t.name == "Muzzle") { muzzle = t; break; }
+            if (muzzle == null)
+            {
+                muzzle = new GameObject("Muzzle").transform;
+                muzzle.SetParent(go.transform, false);
+                muzzle.localPosition = new Vector3(0f, 0.035f, 0.76f);
+            }
+            return go;
         }
 
         public static GameObject BuildGrenade(Transform parent)

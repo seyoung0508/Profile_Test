@@ -25,11 +25,11 @@ namespace ProfileTest.EditorTools
             }
         }
 
-        public override uint GetVersion() => 4;
+        public override uint GetVersion() => 5;
 
         void OnPreprocessTexture()
         {
-            if (!assetPath.StartsWith("Assets/Art/Textures/")) return;
+            if (!assetPath.StartsWith("Assets/Art/Textures/") && !assetPath.StartsWith("Assets/Art/Nature/Textures/")) return;
             var ti = (TextureImporter)assetImporter;
             bool opt = Optimized;
             ti.textureType = TextureImporterType.Default;
@@ -99,8 +99,31 @@ namespace ProfileTest.EditorTools
             ai.defaultSampleSettings = s;
         }
 
+        static bool IsStaticModel(string path) =>
+            path.StartsWith("Assets/Art/Props/") || path.StartsWith("Assets/Art/Nature/") ||
+            path.Contains("/Resources/Weapons/") || path.Contains("/Resources/Items/");
+
         void OnPreprocessModel()
         {
+            if (IsStaticModel(assetPath))
+            {
+                // 정적 소품/무기/아이템 (리깅 없음)
+                var sm = (ModelImporter)assetImporter;
+                bool o = Optimized;
+                sm.animationType = ModelImporterAnimationType.None;
+                sm.importAnimation = false;
+                sm.importCameras = false;
+                sm.importLights = false;
+                sm.importBlendShapes = false;
+                // 맵 소품은 런타임 StaticBatchingUtility.Combine 대상이라 Read/Write 가 필요 (무기/아이템은 불필요)
+                bool mapProp = assetPath.StartsWith("Assets/Art/");
+                sm.isReadable = mapProp || !o;
+                sm.meshCompression = o ? ModelImporterMeshCompression.Low : ModelImporterMeshCompression.Off;
+                // Quaternius 자연물은 머티리얼 이름(PineTree_Bark 등)으로 매핑하므로 항상 임포트
+                bool keepMaterials = assetPath.StartsWith("Assets/Art/Nature/") || !o;
+                sm.materialImportMode = keepMaterials ? ModelImporterMaterialImportMode.ImportViaMaterialDescription : ModelImporterMaterialImportMode.None;
+                return;
+            }
             if (!assetPath.Contains("/Resources/Monsters/")) return;
             var mi = (ModelImporter)assetImporter;
             bool opt = Optimized;
