@@ -52,7 +52,7 @@ namespace ProfileTest
                     data.requiresColorTexture = !lights;
                     data.renderPostProcessing = true;      // Bloom (광자포/가로등 HDR 발광)
                 }
-                cam.farClipPlane = lights ? 160f : 1000f;
+                cam.farClipPlane = lights ? 240f : 1000f;
             }
         }
 

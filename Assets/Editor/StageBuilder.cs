@@ -24,8 +24,16 @@ namespace ProfileTest.EditorTools
         const string NatDir = "Assets/Art/Nature/";
         const string PropDir = "Assets/Art/Props/";
         const string GenDir = "Assets/Art/Generated";
-        public const float ArenaRadius = 58f;      // 보이지 않는 벽 (플레이어/몬스터 이동 한계)
-        const float SpawnRadius = 50f;
+        public const float ArenaRadius = GameManager.ArenaRadius; // 보이지 않는 벽 (플레이어/몬스터 이동 한계) = 150m
+        const float SpawnRadius = ArenaRadius * 0.86f;
+        // 예전 맵(반경 58m) 기준으로 적어 둔 배치 반경/개수를 넓어진 맵에 맞게 늘린다.
+        //  - 바깥 반경은 맵 끝까지 (ArenaRadius - 3m)로 늘려서 장애물이 맵 전체에 고르게 퍼지게
+        //  - 개수는 2.6배 (넓이는 약 6.7배라 밀도는 예전의 약 40%) -> 장애물 사이가 넓어져 시야가 트임
+        //  - 충돌이 있는 장애물은 서로 최소 Gap 만큼 더 떨어뜨림
+        const float OldArenaRadius = 58f;
+        const float RadiusScale = ArenaRadius / OldArenaRadius;
+        const float CountScale = 2.6f;
+        const float Gap = 2.5f;
 
         static Material M(string name) => AssetDatabase.LoadAssetAtPath<Material>(MatDir + "/" + name + ".mat");
 
@@ -130,7 +138,7 @@ namespace ProfileTest.EditorTools
                 { "Bush_Leaves", M("M_Nat_BushLeaves") }, { "Flowers", M("M_Nat_BushLeaves") }, { "Grass", M("M_Nat_Grass") },
             };
 
-            // 비워둘 자리: 중앙 전투 공간 일부, 플레이어 시작점, 보스 등장점
+            // 비워둘 자리: 중앙 전투 공간 일부, 플레이어 시작점 (보스는 이제 플레이어 앞에 등장)
             c.Occupy(new Vector3(0, 0, -42), 5f);
             c.Occupy(new Vector3(0, 0, 40), 6f);
             c.Occupy(Vector3.zero, 6f);
@@ -197,11 +205,12 @@ namespace ProfileTest.EditorTools
             p.sun = sun;
         }
 
-        /// <summary>지형 메시: 반경 54m 까지는 평지(스폰 판정 y&lt;0.6 유지), 바깥은 언덕이 솟아 자연스러운 경계</summary>
+        /// <summary>지형 메시: 이동 가능한 반경(ArenaRadius)까지는 평지, 보이지 않는 벽 바로 뒤부터 언덕이 솟아 자연스러운 경계.
+        /// (예전에는 벽이 58m 인데 언덕은 82m 부터라 평지가 더 있어 보이는데 못 나가는 것처럼 보였다)</summary>
         static void BuildTerrain(Ctx c, string material, float hillHeight, float roughness, float seed)
         {
-            const int N = 96;
-            const float Size = 170f;
+            const int N = 200;
+            const float Size = (ArenaRadius + 110f) * 2f;
             var verts = new Vector3[(N + 1) * (N + 1)];
             var uvs = new Vector2[verts.Length];
             for (int z = 0; z <= N; z++)
@@ -211,7 +220,7 @@ namespace ProfileTest.EditorTools
                     float r = Mathf.Sqrt(wx * wx + wz * wz);
                     float n = Mathf.PerlinNoise(wx * 0.045f + seed, wz * 0.045f + seed * 2f);
                     float n2 = Mathf.PerlinNoise(wx * 0.16f + seed * 3f, wz * 0.16f + seed);
-                    float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(55f, 82f, r));
+                    float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(ArenaRadius - 2f, ArenaRadius + 26f, r));
                     float h = (n2 - 0.5f) * 0.25f * roughness                        // 평지의 미세한 굴곡
                               + k * (hillHeight * (0.55f + n * 0.9f) + (n2 - 0.5f) * 3f);
                     verts[z * (N + 1) + x] = new Vector3(wx, h, wz);
@@ -381,8 +390,12 @@ namespace ProfileTest.EditorTools
         }
 
         /// <summary>count 개를 링 안에 흩뿌린다. make(위치, 인덱스) 가 배치하고 점유 반경을 돌려준다.</summary>
-        static void Scatter(Ctx c, int count, float minR, float maxR, float clearance, System.Func<Vector3, int, float> make)
+        static void Scatter(Ctx c, int count, float minR, float maxR, float clearance, System.Func<Vector3, int, float> make, float gap = Gap)
         {
+            count = Mathf.RoundToInt(count * CountScale);
+            maxR = Mathf.Min(maxR * RadiusScale, ArenaRadius - 3f);
+            minR = Mathf.Min(minR, maxR - 1f);
+            clearance += gap;
             int placed = 0;
             for (int tries = 0; placed < count && tries < count * 40; tries++)
             {
@@ -427,7 +440,7 @@ namespace ProfileTest.EditorTools
             for (int i = 0; i < 14; i++)
             {
                 float a = (i + 0.5f) * Mathf.PI * 2f / 14f;
-                float r = i % 2 == 0 ? 20f : 36f;
+                float r = i % 2 == 0 ? ArenaRadius * 0.3f : ArenaRadius * 0.62f;
                 var p = new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r);
                 var pole = Prim(c, PrimitiveType.Cylinder, "LampPole_" + i, c.Static, p + Vector3.up * height * 0.5f, new Vector3(poleRadius, height * 0.5f, poleRadius), poleMat);
                 var glow = Prim(c, PrimitiveType.Sphere, "LampGlow_" + i, c.Lamps, p + Vector3.up * (height + 0.15f), Vector3.one * 0.5f, glowMat, 0f, false);
@@ -438,7 +451,7 @@ namespace ProfileTest.EditorTools
                 lightGo.transform.localPosition = p + Vector3.up * (height - 0.3f);
                 var l = lightGo.AddComponent<Light>();
                 l.type = LightType.Point;
-                l.range = 15f;
+                l.range = 18f;
                 l.intensity = 3f;
                 l.color = colorFor != null ? colorFor(i) : lightColor;
                 l.shadows = LightShadows.Soft;
@@ -451,7 +464,7 @@ namespace ProfileTest.EditorTools
 
         static void DecorateWasteland(Ctx c)
         {
-            Environment(c, "Sky_Wasteland", new Color(0.86f, 0.7f, 0.5f), 35f, 170f,
+            Environment(c, "Sky_Wasteland", new Color(0.86f, 0.7f, 0.5f), 45f, 230f,
                 new Color(0.75f, 0.62f, 0.5f), new Color(0.55f, 0.45f, 0.34f), new Color(0.3f, 0.22f, 0.15f),
                 new Color(1f, 0.88f, 0.7f), 1.35f, new Vector3(48f, -30f, 0f));
             c.RockMat = M("M_Rock_Desert");
@@ -499,7 +512,7 @@ namespace ProfileTest.EditorTools
             {
                 Place(c, PropDir + "Cactus_Pear.fbx", c.Decor, p, c.R(0, 360), c.R(1.0f, 1.8f), M("M_Props"), Col.None);
                 return 0.8f;
-            });
+            }, 0f);
             // 고목
             Scatter(c, 12, 10f, 52f, 2f, (p, i) =>
             {
@@ -510,7 +523,7 @@ namespace ProfileTest.EditorTools
             {
                 Place(c, PropDir + "CattleSkull.fbx", c.Decor, p, c.R(0, 360), 0f, M("M_Props"), Col.None, true, 0.02f);
                 return 0.8f;
-            });
+            }, 0f);
             Scatter(c, 50, 6f, 55f, 0.8f, (p, i) =>
             {
                 Place(c, NatDir + "Rock_" + (1 + i % 5) + ".fbx", c.Static, p, c.R(0, 360), c.R(0.5f, 1.8f), null, Col.Mesh);
@@ -526,7 +539,7 @@ namespace ProfileTest.EditorTools
 
         static void DecorateForest(Ctx c)
         {
-            Environment(c, "Sky_Forest", new Color(0.3f, 0.36f, 0.33f), 8f, 85f,
+            Environment(c, "Sky_Forest", new Color(0.3f, 0.36f, 0.33f), 14f, 120f,
                 new Color(0.32f, 0.38f, 0.36f), new Color(0.2f, 0.24f, 0.21f), new Color(0.08f, 0.09f, 0.07f),
                 new Color(0.75f, 0.82f, 0.8f), 0.65f, new Vector3(28f, 140f, 0f));
             c.RockMat = M("M_Rock_Forest");
@@ -576,12 +589,12 @@ namespace ProfileTest.EditorTools
             {
                 Place(c, NatDir + Pick(c, "Bush", "Bush_Small", "Bush") + ".fbx", c.Decor, p, c.R(0, 360), c.R(0.8f, 1.6f), null, Col.None, false, 0.1f);
                 return 0.6f;
-            });
+            }, 0f);
             Scatter(c, 160, 4f, 56f, 0.4f, (p, i) =>
             {
                 Place(c, NatDir + (i % 2 == 0 ? "Grass_Large" : "Grass_Small") + ".fbx", c.Decor, p, c.R(0, 360), c.R(0.4f, 0.8f), null, Col.None, false, 0.05f);
                 return 0f;
-            });
+            }, 0f);
 
             // 통나무집 근처에 상자/드럼통을 몰아서
             foreach (var cab in cabins)
@@ -602,7 +615,7 @@ namespace ProfileTest.EditorTools
 
         static void DecorateAlien(Ctx c)
         {
-            Environment(c, "Sky_Alien", new Color(0.3f, 0.17f, 0.38f), 20f, 140f,
+            Environment(c, "Sky_Alien", new Color(0.3f, 0.17f, 0.38f), 28f, 200f,
                 new Color(0.45f, 0.3f, 0.6f), new Color(0.25f, 0.2f, 0.35f), new Color(0.06f, 0.12f, 0.12f),
                 new Color(0.6f, 1f, 0.9f), 1.0f, new Vector3(38f, 60f, 0f));
             c.RockMat = M("M_Rock_Alien");

@@ -25,7 +25,7 @@ namespace ProfileTest
     {
         public static BossDirector I { get; private set; }
 
-        public const float ArenaRadius = 50f;
+        public const float ArenaRadius = 50f; // 패턴(거미줄, 독 웅덩이)이 퍼지는 반경, 플레이어 중심
 
         // ---- 산군
         const float ChargeWarn = 1.1f, ChargeSpeed = 30f, ChargeWidth = 4.2f;
@@ -123,10 +123,15 @@ namespace ProfileTest
         float DistToPlayer => Player == null ? 999f : Vector3.Distance(Flat(boss.transform.position), Flat(Player.transform.position));
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
-        static Vector3 RandomArenaPoint(float maxR)
+        /// <summary>맵이 넓어져서 맵 중앙이 아니라 플레이어 주변 원 안의 랜덤 위치 (맵 경계 안으로)</summary>
+        Vector3 RandomArenaPoint(float maxR)
         {
+            Vector3 center = Player != null ? Player.transform.position : boss.transform.position;
             Vector2 c = Random.insideUnitCircle * maxR;
-            return new Vector3(c.x, 0f, c.y);
+            Vector3 p = new Vector3(center.x + c.x, 0f, center.z + c.y);
+            float lim = GameManager.ArenaRadius - 4f;
+            if (p.sqrMagnitude > lim * lim) p = p.normalized * lim;
+            return p;
         }
 
         // ================================================================== 산군 (Tiger)

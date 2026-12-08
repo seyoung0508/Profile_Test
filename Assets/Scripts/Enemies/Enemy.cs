@@ -80,7 +80,7 @@ namespace ProfileTest
             agent.enabled = false;
             agent.radius = def.Radius * def.Scale;
             agent.height = def.Height * def.Scale;
-            agent.speed = def.Speed;
+            agent.speed = MoveSpeedOf(def);
             agent.acceleration = 24f;
             agent.angularSpeed = 540f;
             agent.stoppingDistance = def.AttackRange * 0.75f;
@@ -147,6 +147,10 @@ namespace ProfileTest
             if (mgr != null) mgr.UnregisterAll(this);
         }
 
+        /// <summary>일반 몬스터 이동속도 배율 (보스는 패턴 연출 때문에 그대로 둔다)</summary>
+        public const float RegularSpeedScale = 0.7f;
+        public static float MoveSpeedOf(EnemyDef def) => def.IsBoss ? def.Speed : def.Speed * RegularSpeedScale;
+
         public void Spawn(Vector3 position, float hpMultiplier, float damageMultiplier = 1f, int armorBonus = 0)
         {
             transform.position = position;
@@ -166,7 +170,7 @@ namespace ProfileTest
             capsule.enabled = true;
             agent.enabled = true;
             agent.Warp(position);
-            agent.speed = Def.Speed * Random.Range(0.9f, 1.1f);
+            agent.speed = MoveSpeedOf(Def) * Random.Range(0.9f, 1.1f);
             agent.avoidancePriority = Def.IsBoss ? 10 : Random.Range(30, 70);
             agent.isStopped = false;
             if (anim != null) anim.enabled = true;

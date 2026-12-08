@@ -13,6 +13,8 @@ namespace ProfileTest
         public float Phase;
         public Renderer[] Renderers;
         public Light Glow;
+        public bool Flying;   // 자석처럼 플레이어에게 날아가는 중
+        public float Speed;
     }
 
     /// <summary>
@@ -126,6 +128,8 @@ namespace ProfileTest
             p.BasePosition = position;
             p.SpawnTime = Time.time;
             p.Phase = Random.value * 6.28f;
+            p.Flying = false;
+            p.Speed = 0f;
             for (int i = 0; i < p.Renderers.Length; i++) p.Renderers[i].enabled = true;
             active.Add(p);
             return p;
@@ -146,6 +150,10 @@ namespace ProfileTest
 
         // ------------------------------------------------------------------ update
 
+        /// <summary>편의성: 떨어진 아이템이 잠깐 뒤 자석처럼 플레이어에게 날아온다 (지금 먹을 수 없는 아이템은 제자리에서 대기)</summary>
+        const bool AutoCollect = true;
+        const float FlyDelay = 0.35f;
+
         void Update()
         {
             if (active.Count == 0) return;
@@ -155,6 +163,7 @@ namespace ProfileTest
                 Vector3 pp = player != null ? player.transform.position : new Vector3(9999f, 0f, 0f);
                 bool canTake = player != null && !player.Health.Dead && GameManager.I != null && GameManager.I.InputEnabled;
                 float now = Time.time;
+                float dt = Time.deltaTime;
 
                 for (int i = active.Count - 1; i >= 0; i--)
                 {
@@ -177,10 +186,28 @@ namespace ProfileTest
                     }
 
                     if (!canTake) continue;
+                    bool takeable = def.CanPickup == null || def.CanPickup(player);
+
+                    // 자석: 먹을 수 있으면 가속하며 날아오고, 먹을 수 없게 되면(체력이 가득 참 등) 그 자리에 멈춘다
+                    if (AutoCollect && dt > 0f)
+                    {
+                        if (takeable && age >= FlyDelay) p.Flying = true;
+                        else if (!takeable) { p.Flying = false; p.Speed = 0f; }
+                        if (p.Flying)
+                        {
+                            p.Speed = Mathf.Min(p.Speed + 40f * dt, 35f);
+                            Vector3 to = pp - p.BasePosition; to.y = 0f;
+                            float dist = to.magnitude;
+                            float step = p.Speed * dt;
+                            p.BasePosition = dist <= step ? new Vector3(pp.x, p.BasePosition.y, pp.z) : p.BasePosition + to / dist * step;
+                            p.BasePosition.y = Mathf.MoveTowards(p.BasePosition.y, pp.y, step);
+                        }
+                    }
+
                     Vector3 d = p.BasePosition - pp;
                     d.y *= 0.5f;
                     if (d.sqrMagnitude > def.PickupRadius * def.PickupRadius) continue;
-                    if (def.CanPickup != null && !def.CanPickup(player)) continue;
+                    if (!takeable) continue;
 
                     string msg = def.Apply != null ? def.Apply(player) : null;
                     if (!string.IsNullOrEmpty(msg)) Hud.I?.ShowMessage(msg, 1.2f);

@@ -14,6 +14,9 @@ namespace ProfileTest
     {
         public static GameManager I { get; private set; }
 
+        /// <summary>맵 이동 가능 반경 (StageBuilder 의 보이지 않는 벽과 같은 값). 예전 58m 에서 넓이 약 6.7배로 확장</summary>
+        public const float ArenaRadius = 150f;
+
         public enum State { Title, Playing, Paused, GameOver, Victory }
 
         [Header("Benchmark (F11)")]
@@ -96,6 +99,7 @@ namespace ProfileTest
 
             systems.AddComponent<Hud>();
             systems.AddComponent<DamageNumbers>();
+            systems.AddComponent<EnemyHealthBars>();
             systems.AddComponent<LevelUpUI>();
 
             Opt.Changed += ApplyGlobalOptimization;
@@ -301,7 +305,10 @@ namespace ProfileTest
         void SpawnBoss()
         {
             var def = Stage.Boss;
-            Vector3 p = map != null && map.bossSpawn != null ? map.bossSpawn.position : PickSpawnPoint(true);
+            // 맵이 넓어졌으니 고정 위치가 아니라 플레이어 앞 약 28m 에 등장
+            Vector3 fwd = player.transform.forward; fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+            Vector3 p = ClampToArena(player.transform.position + fwd.normalized * 28f);
             var e = enemies.Spawn(def, p, 1f);
             if (e == null) e = enemies.Spawn(def, PickSpawnPoint(true), 1f);
             if (e == null) return; // 다음 프레임에 다시 시도
@@ -417,7 +424,7 @@ namespace ProfileTest
         static Vector3 ClampToArena(Vector3 p)
         {
             Vector3 flat = new Vector3(p.x, 0f, p.z);
-            const float r = 54f;
+            const float r = ArenaRadius - 6f;
             if (flat.sqrMagnitude > r * r) flat = flat.normalized * r;
             return new Vector3(flat.x, p.y, flat.z);
         }

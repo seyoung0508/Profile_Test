@@ -31,6 +31,8 @@ namespace ProfileTest
 
         public const int MaxGems = 700;
         public const float MagnetRadius = 4f;
+        /// <summary>편의성: 튀어나온 뒤 거리와 상관없이 모든 보석이 자석처럼 플레이어에게 날아온다</summary>
+        public const bool AutoCollect = true;
         const float CollectRadius = 0.8f;
         const float PopTime = 0.35f;
         const float AnimateDistance = 30f;   // 이보다 멀면 회전/흔들림 생략
@@ -258,12 +260,12 @@ namespace ProfileTest
                     Vector3 to = target - pos;
                     float dSq = to.sqrMagnitude;
 
-                    if (!g.Attracted && canTake && dSq <= magnetSq) g.Attracted = true;
+                    if (!g.Attracted && canTake && (AutoCollect || dSq <= magnetSq)) g.Attracted = true;
 
                     if (g.Attracted)
                     {
                         // 가속하며 빨려 들어옴 (처음엔 살짝 튕겨 나갔다가)
-                        g.Speed = Mathf.Min(g.Speed + 38f * dt, vacuum ? 60f : 30f);
+                        g.Speed = Mathf.Min(g.Speed + 45f * dt, vacuum ? 60f : 40f);
                         float d = Mathf.Sqrt(dSq);
                         if (canTake && (d <= CollectRadius || g.Speed * dt >= d))
                         {

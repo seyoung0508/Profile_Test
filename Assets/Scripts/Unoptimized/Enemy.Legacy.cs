@@ -15,7 +15,6 @@ namespace ProfileTest
         List<Collider> legacyHitboxes;
         GameObject healthBar;
         Image healthFill;
-        Text healthLabel;
 
         static readonly string[] HitboxBones =
         {
@@ -144,10 +143,10 @@ namespace ProfileTest
             }
         }
 
-        /// <summary>[Before] 적마다 World Space Canvas 체력바 + 텍스트</summary>
+        /// <summary>[Before] 적마다 World Space Canvas 체력바 (모양은 최적화 후와 같은 타원형 검정 바탕 + 빨간 체력)</summary>
         void LegacySetHealthBar(bool on)
         {
-            if (!on)
+            if (!on || Def.IsBoss)
             {
                 if (healthBar != null) healthBar.SetActive(false);
                 return;
@@ -156,30 +155,14 @@ namespace ProfileTest
             {
                 healthBar = new GameObject("HealthBar", typeof(RectTransform));
                 healthBar.transform.SetParent(transform, false);
-                var canvas = healthBar.AddComponent<Canvas>();
+                var canvas = healthBar.AddComponent<Canvas>();   // 몬스터마다 Canvas 1개 (배칭 안 됨)
                 canvas.renderMode = RenderMode.WorldSpace;
                 var rt = healthBar.GetComponent<RectTransform>();
-                rt.sizeDelta = new Vector2(120, 22);
+                rt.sizeDelta = EnemyHealthBars.BarSize;
                 rt.localPosition = new Vector3(0f, Def.Height * Def.Scale + 0.35f, 0f);
-                rt.localScale = Vector3.one * 0.01f;
-
-                var bg = new GameObject("Bg", typeof(RectTransform)).AddComponent<Image>();
-                bg.transform.SetParent(healthBar.transform, false);
-                bg.color = new Color(0f, 0f, 0f, 0.6f);
-                var bgRt = bg.rectTransform; bgRt.anchorMin = Vector2.zero; bgRt.anchorMax = Vector2.one; bgRt.sizeDelta = Vector2.zero;
-
-                healthFill = new GameObject("Fill", typeof(RectTransform)).AddComponent<Image>();
-                healthFill.transform.SetParent(healthBar.transform, false);
-                healthFill.color = new Color(0.9f, 0.2f, 0.2f);
-                var fRt = healthFill.rectTransform; fRt.anchorMin = Vector2.zero; fRt.anchorMax = Vector2.one; fRt.sizeDelta = Vector2.zero;
-                fRt.pivot = new Vector2(0f, 0.5f);
-
-                healthLabel = new GameObject("Label", typeof(RectTransform)).AddComponent<Text>();
-                healthLabel.transform.SetParent(healthBar.transform, false);
-                healthLabel.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-                healthLabel.fontSize = 16;
-                healthLabel.alignment = TextAnchor.MiddleCenter;
-                var lRt = healthLabel.rectTransform; lRt.anchorMin = Vector2.zero; lRt.anchorMax = Vector2.one; lRt.sizeDelta = Vector2.zero;
+                rt.localScale = Vector3.one * 0.012f;
+                healthFill = EnemyHealthBars.BuildBar(healthBar.transform, out var barRt);
+                barRt.anchorMin = Vector2.zero; barRt.anchorMax = Vector2.one; barRt.sizeDelta = Vector2.zero;
             }
             healthBar.SetActive(true);
         }
@@ -188,10 +171,9 @@ namespace ProfileTest
         {
             if (healthBar == null || !healthBar.activeSelf) return;
             if (!Alive) { healthBar.SetActive(false); return; }
-            var cam = Camera.main;
+            var cam = Camera.main;   // 매 프레임 Camera.main
             if (cam != null) healthBar.transform.rotation = Quaternion.LookRotation(healthBar.transform.position - cam.transform.position);
-            healthFill.rectTransform.anchorMax = new Vector2((float)Hp / MaxHp, 1f);
-            healthLabel.text = Def.Name + " " + Hp + "/" + MaxHp; // 매 프레임 문자열 생성 + 메시 재생성
+            healthFill.fillAmount = (float)Hp / MaxHp;   // 매 프레임 대입 -> 메시 재생성
         }
     }
 }
