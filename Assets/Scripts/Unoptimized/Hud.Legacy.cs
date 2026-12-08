@@ -33,7 +33,7 @@ namespace ProfileTest
             {
                 var gun = ws.CurrentGun;
                 weaponNameText.text = gun.Def.Name + (ws.Reloading ? "  <color=#ffcc44>RELOADING...</color>" : "");
-                ammoText.text = gun.Mag + "<size=32> / " + (gun.Reserve < 0 || ws.InfiniteAmmo ? "INF" : gun.Reserve.ToString()) + "</size>";
+                ammoText.text = gun.Mag + "<size=32> / " + (gun.Reserve < 0 || ws.InfiniteAmmo ? "무한" : gun.Reserve.ToString()) + "</size>";
             }
 
             var h = player.GetComponent<PlayerHealth>();
@@ -43,7 +43,7 @@ namespace ProfileTest
             waveText.text = (gm.Benchmark ? "BENCHMARK" : "STAGE " + gm.Stage.Number + "  <color=#ffcc44>" + gm.Stage.Name + "</color>") +
                             "    <size=24>ALIVE " + gm.AliveCount + "</size>";
             int sec = Mathf.CeilToInt(gm.TimeToBoss);
-            timerText.text = gm.BossActive || gm.StageCleared ? "" : string.Format("<size=22>BOSS IN</size>  {0}:{1:00}", sec / 60, sec % 60);
+            timerText.text = gm.BossActive || gm.StageCleared ? "" : string.Format("<size=30>남은시간</size>  {0:00}:{1:00}", sec / 60, sec % 60);
             timerText.color = sec <= 30 ? new Color(1f, 0.4f, 0.3f) : Color.white;
             bool bossShown = gm.BossActive;
             bossNameText.enabled = bossBg.enabled = bossFill.enabled = bossShown;
@@ -69,7 +69,7 @@ namespace ProfileTest
             slotsText.text = s;
 
             // 매번 잘못된 캐시로 만들어서 최적화 모드로 돌아갈 때 전부 다시 그리게 함
-            cMag = cRes = int.MinValue; cHp = cStage = cKills = cBest = cSlot = cSeconds = cBossHp = cCombo = -1; cBossShown = !gm.BossActive;
+            cMag = cRes = int.MinValue; cStatus = -1; cHp = cStage = cKills = cBest = cSlot = cSeconds = cBossHp = cCombo = -1; cBossShown = !gm.BossActive;
         }
 
         static string Slot(int key, string name, bool selected)

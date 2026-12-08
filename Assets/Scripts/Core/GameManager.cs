@@ -21,7 +21,8 @@ namespace ProfileTest
         public float benchmarkSeconds = 30f;
 
         public State CurrentState { get; private set; } = State.Title;
-        public bool InputEnabled => CurrentState == State.Playing && !transitioning;
+        /// <summary>조작 가능 여부: 스테이지 전환 / 스턴 / 광자포 컷신 중에는 불가</summary>
+        public bool InputEnabled => CurrentState == State.Playing && !transitioning && !PlayerStatus.Stunned && !PhotonCannon.InCinematic;
         public bool Benchmark { get; private set; }
 
         // ---- 스테이지 상태 (HUD 가 읽음)
@@ -34,6 +35,8 @@ namespace ProfileTest
         public bool StageCleared { get; private set; }
         public int AliveCount => enemies != null ? enemies.AliveCount : 0;
         public float CurrentSpawnRate => bossSpawned ? SpawnCurve.BossPhaseRate : SpawnCurve.Rate(StageTime);
+        /// <summary>몬스터 강화 단계 (1분마다 +1)</summary>
+        public int PowerLevel => SpawnCurve.Minute(StageTime);
         public float RunTime { get; private set; }
 
         MapProps[] maps;
@@ -42,7 +45,10 @@ namespace ProfileTest
         ItemManager items;
         RenderingTuner tuner;
         PlayerController player;
+        BossDirector bossDirector;
+        Hazards hazards;
         float spawnAccumulator;
+        int pendingInitial, lastMinute;
         bool bossSpawned, transitioning;
 
         // 벤치마크 측정
@@ -78,6 +84,8 @@ namespace ProfileTest
             enemies = systems.AddComponent<EnemyManager>();
             enemies.Killed += OnEnemyKilled;
             items = systems.AddComponent<ItemManager>();
+            hazards = systems.AddComponent<Hazards>();
+            bossDirector = systems.AddComponent<BossDirector>();
 
             Vector3 spawn = map != null && map.playerSpawn != null ? map.playerSpawn.position : new Vector3(0f, 0.1f, -20f);
             float yaw = map != null && map.playerSpawn != null ? map.playerSpawn.eulerAngles.y : 0f;
@@ -163,6 +171,7 @@ namespace ProfileTest
         {
             if (CurrentState == State.GameOver) return;
             SetState(State.GameOver);
+            if (bossDirector != null) bossDirector.End();
             if (Benchmark) EndBenchmark();
         }
 
@@ -223,11 +232,13 @@ namespace ProfileTest
             StageIndex = index;
             StageTime = 0f;
             spawnAccumulator = 0f;
+            pendingInitial = SpawnCurve.InitialCount;   // 시작하자마자 150마리
+            lastMinute = 0;
             bossSpawned = false;
             Boss = null;
             StageCleared = false;
             var st = Stage;
-            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   SURVIVE 5:00</size>", 4f);
+            Hud.I?.ShowMessage("STAGE " + st.Number + "  -  " + st.Name + "\n<size=26>" + st.Subtitle + "   |   5분 동안 생존하라!</size>", 4f);
             AudioManager.I?.Play("SFX_WaveStart", player.transform.position, 0.8f, 1f, false);
         }
 
@@ -239,13 +250,33 @@ namespace ProfileTest
 
             if (!bossSpawned && StageTime >= SpawnCurve.StageSeconds) SpawnBoss();
 
-            // 지수 스폰: 누적기에 r(t)·dt 를 더하고 1 이 넘을 때마다 한 마리
-            int maxAlive = bossSpawned ? SpawnCurve.EndMaxAlive / 2 : SpawnCurve.MaxAlive(StageTime);
+            // 1분마다 몬스터 강화 알림
+            int minute = SpawnCurve.Minute(StageTime);
+            if (minute != lastMinute && !bossSpawned)
+            {
+                lastMinute = minute;
+                Hud.I?.ShowMessage("<color=#ff6644>" + minute + "분 경과 - 몬스터가 강해집니다!</color>\n<size=26>체력 +" +
+                                   Mathf.RoundToInt(SpawnCurve.HpPerMinute * minute * 100f) + "%   공격력 +" +
+                                   Mathf.RoundToInt(SpawnCurve.DamagePerMinute * minute * 100f) + "%</size>", 3f);
+                AudioManager.I?.Play("SFX_Warning", player.transform.position, 0.6f, 0.9f, false);
+            }
+
+            // 시작 투입: 150마리를 몇 프레임에 나눠서
+            if (pendingInitial > 0)
+            {
+                int n = Mathf.Min(pendingInitial, SpawnCurve.InitialPerFrame);
+                for (int i = 0; i < n; i++) SpawnOne(SpawnCurve.Pick(StageTime, StageIndex), true);
+                pendingInitial -= n;
+                return;
+            }
+
+            // 지수 스폰: 누적기에 r(t)·dt 를 더하고 1 이 넘을 때마다 한 마리 (동시 최대 M(t) 까지)
+            int maxAlive = bossSpawned ? SpawnCurve.BossPhaseMaxAlive : SpawnCurve.MaxAlive(StageTime);
             spawnAccumulator += CurrentSpawnRate * dt;
             int guard = 0;
-            while (spawnAccumulator >= 1f && enemies.AliveCount < maxAlive && guard++ < 8)
+            while (spawnAccumulator >= 1f && enemies.AliveCount < maxAlive && guard++ < 12)
             {
-                SpawnOne(SpawnCurve.Pick(StageTime), true);
+                SpawnOne(SpawnCurve.Pick(StageTime, StageIndex), true);
                 spawnAccumulator -= 1f;
             }
             if (enemies.AliveCount >= maxAlive) spawnAccumulator = Mathf.Min(spawnAccumulator, 1f);
@@ -262,7 +293,9 @@ namespace ProfileTest
             if (e == null) return; // 다음 프레임에 다시 시도
             Boss = e;
             bossSpawned = true;
-            Hud.I?.ShowMessage("<color=#ff5544>WARNING</color>   BOSS APPEARED\n<size=30>" + def.Title + "</size>", 4f);
+            pendingInitial = 0;
+            bossDirector.Begin(e, Stage.Number);
+            Hud.I?.ShowMessage("<color=#ff5544>WARNING</color>   보스 등장!\n<size=30>" + def.Title + "</size>", 4f);
             AudioManager.I?.Play("SFX_BossRoar", player.transform.position, 1f, 1f, false);
             player.Shake(0.35f, 1.2f);
         }
@@ -270,6 +303,9 @@ namespace ProfileTest
         void OnBossKilled()
         {
             StageCleared = true;
+            bossDirector.End();
+            hazards.ClearAll();
+            player.Status.ClearAll();
             enemies.DismissAll();
             player.Health.HealFull();
             bool last = StageIndex >= StageDefs.All.Length - 1;
@@ -301,6 +337,8 @@ namespace ProfileTest
 
             enemies.DespawnAll();
             items.DespawnAll();
+            hazards.ClearAll();
+            player.Status.ClearAll();
             var old = map;
             map = MapFor(next);
             if (old != map)
@@ -326,7 +364,7 @@ namespace ProfileTest
         Enemy SpawnOne(EnemyDef def, bool farFromPlayer)
         {
             Vector3 p = PickSpawnPoint(farFromPlayer);
-            return enemies.Spawn(def, p, SpawnCurve.HpMultiplier(StageTime, Stage.Number));
+            return enemies.Spawn(def, p, SpawnCurve.HpMultiplier(StageTime, Stage.Number), SpawnCurve.DamageMultiplier(StageTime, Stage.Number));
         }
 
         Vector3 PickSpawnPoint(bool farFromPlayer)
@@ -357,8 +395,8 @@ namespace ProfileTest
             Vector3 c = player.transform.position;
             for (int i = 0; i < count; i++)
             {
-                var def = EnemyDefs.Regular[Random.Range(0, 3)];
-                if (Random.value < 0.05f) def = EnemyDefs.Pumpkinhead;
+                var pool = EnemyDefs.StageRegular[Mathf.Clamp(StageIndex, 0, EnemyDefs.StageRegular.Length - 1)];
+                var def = pool[Random.Range(0, pool.Length)];
                 Vector2 d = Random.insideUnitCircle.normalized * Random.Range(minR, maxR);
                 enemies.Spawn(def, c + new Vector3(d.x, 0f, d.y), 1f);
             }
@@ -378,6 +416,10 @@ namespace ProfileTest
             Benchmark = true;
             enemies.DespawnAll();
             items.DespawnAll();
+            bossDirector.End();
+            hazards.ClearAll();
+            player.Status.ClearAll();
+            pendingInitial = 0;
             if (bossSpawned) { bossSpawned = false; Boss = null; } // 벤치마크 후 보스 다시 등장
             player.Health.GodMode = true;
             player.AutoRotate = true;
@@ -413,6 +455,7 @@ namespace ProfileTest
             Hud.I?.ShowMessage(result, 8f);
             enemies.DespawnAll();
             spawnAccumulator = 0f;
+            if (!StageCleared) pendingInitial = SpawnCurve.InitialCount; // 일반 진행 재개
         }
     }
 }

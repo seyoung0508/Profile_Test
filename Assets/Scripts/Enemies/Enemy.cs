@@ -15,6 +15,7 @@ namespace ProfileTest
         public static readonly int AttackHash = Animator.StringToHash("Attack");
         public static readonly int HitHash = Animator.StringToHash("Hit");
         public static readonly int DeathHash = Animator.StringToHash("Death");
+        public static readonly int SpecialHash = Animator.StringToHash("Special");
 
         static float lastHurtSoundTime;
 
@@ -24,6 +25,12 @@ namespace ProfileTest
         public int Hp { get; private set; }
         public int MaxHp { get; private set; }
         public float LastDamageTime { get; private set; } = -100f;
+        /// <summary>이번 스폰의 공격력 (1분마다 증가하는 배율 적용)</summary>
+        public int Damage { get; private set; }
+        /// <summary>보스 패턴 실행 중: 일반 추적/공격 AI 정지 (BossDirector 가 직접 움직임)</summary>
+        public bool Controlled { get; private set; }
+        public NavMeshAgent Agent => agent;
+        public Animator Anim => anim;
 
         EnemyManager mgr;
         NavMeshAgent agent;
@@ -138,11 +145,13 @@ namespace ProfileTest
             if (mgr != null) mgr.UnregisterAll(this);
         }
 
-        public void Spawn(Vector3 position, float hpMultiplier)
+        public void Spawn(Vector3 position, float hpMultiplier, float damageMultiplier = 1f)
         {
             transform.position = position;
             Alive = true;
-            MaxHp = Hp = Mathf.RoundToInt(Def.Hp * hpMultiplier);
+            Controlled = false;
+            MaxHp = Hp = Mathf.Max(1, Mathf.RoundToInt(Def.Hp * hpMultiplier));
+            Damage = Mathf.Max(1, Mathf.RoundToInt(Def.Damage * damageMultiplier));
             LastDamageTime = -100f;
             currentAnim = 0;
             attackReadyAt = Time.time + 0.6f;
@@ -161,6 +170,14 @@ namespace ProfileTest
 
             ApplyOptimizationState();
             PlayAnim(IdleHash);
+
+            // 스폰 즉시 플레이어를 향해 추적 시작 (경로 갱신을 기다리지 않음)
+            var player = PlayerController.I;
+            if (player != null && agent.isOnNavMesh)
+            {
+                agent.SetDestination(player.transform.position);
+                PlayAnim(Def.Runs ? RunHash : WalkHash);
+            }
         }
 
         /// <summary>최적화 토글이 바뀌었을 때 / 스폰될 때 적용</summary>
@@ -214,7 +231,7 @@ namespace ProfileTest
                 return;
             }
 #if PT_UNOPTIMIZED
-            if (Alive && !Opt.CentralUpdate) LegacyUpdate();
+            if (Alive && !Controlled && !Opt.CentralUpdate) LegacyUpdate();
             LegacyUpdateHealthBar();
 #endif
         }
@@ -222,7 +239,7 @@ namespace ProfileTest
         /// <summary>최적화 후 AI: 매니저가 플레이어 위치를 한 번만 구해서 넘겨준다.</summary>
         public void Tick(Vector3 playerPos, PlayerHealth playerHealth, bool repath)
         {
-            if (!Alive) return;
+            if (!Alive || Controlled) return;
             float now = Time.time;
 
             Vector3 to = playerPos - transform.position;
@@ -230,11 +247,17 @@ namespace ProfileTest
             float distSq = to.sqrMagnitude;
             float range = Def.AttackRange;
 
+            if (Def.SelfDestruct && distSq <= range * range)
+            {
+                Explode(playerPos, playerHealth);
+                return;
+            }
+
             if (attackHitAt > 0f && now >= attackHitAt)
             {
                 attackHitAt = -1f;
                 float reach = range + 0.7f;
-                if (distSq <= reach * reach && playerHealth != null) playerHealth.TakeDamage(Def.Damage);
+                if (distSq <= reach * reach && playerHealth != null) playerHealth.TakeDamage(Damage);
             }
 
             if (now < hitStunUntil) return;
@@ -263,6 +286,60 @@ namespace ProfileTest
             currentAnim = 0;
             PlayAnim(AttackHash);
             AudioManager.I?.Play("SFX_EnemyAttack", transform.position, 0.6f, Random.Range(0.85f, 1.15f));
+        }
+
+        // ------------------------------------------------------------------ boss pattern control
+
+        /// <summary>보스 패턴 시작/종료: 켜면 추적을 멈추고 BossDirector 가 위치/애니메이션을 직접 제어</summary>
+        public void SetControlled(bool on)
+        {
+            if (!Alive) return;
+            Controlled = on;
+            attackHitAt = -1f;
+            if (agent.enabled && agent.isOnNavMesh)
+            {
+                agent.isStopped = on;
+                if (on) agent.velocity = Vector3.zero;
+            }
+            if (!on) { animLockUntil = 0f; currentAnim = 0; }
+        }
+
+        /// <summary>패턴용 애니메이션 재생 (Special 이 없는 모델은 Attack 으로 대체)</summary>
+        public void PlayAction(int hash, float lockSeconds = 0f)
+        {
+            if (anim == null) return;
+            if (hash == SpecialHash && !anim.HasState(0, SpecialHash)) hash = AttackHash;
+            currentAnim = 0;
+            PlayAnim(hash);
+            animLockUntil = Time.time + lockSeconds;
+        }
+
+        /// <summary>목표 방향으로 회전 (초당 최대 각도)</summary>
+        public void Face(Vector3 target, float degreesPerSecond)
+        {
+            Vector3 to = target - transform.position;
+            to.y = 0f;
+            if (to.sqrMagnitude < 0.0001f) return;
+            var look = Quaternion.LookRotation(to);
+            transform.rotation = degreesPerSecond <= 0f ? look : Quaternion.RotateTowards(transform.rotation, look, degreesPerSecond * Time.deltaTime);
+        }
+
+        /// <summary>자폭 (거미 여왕의 새끼): 처치 보상 없이 사라지고 반경 안의 플레이어에게 피해 + 독</summary>
+        void Explode(Vector3 playerPos, PlayerHealth playerHealth)
+        {
+            Vector3 center = transform.position + Vector3.up * 0.4f;
+            Hazards.I?.SpiderBurst(center);
+            AudioManager.I?.Play("SFX_SpiderPop", center, 0.9f, Random.Range(0.9f, 1.15f));
+            Vector3 d = playerPos - transform.position;
+            d.y = 0f;
+            if (playerHealth != null && d.sqrMagnitude <= Def.SelfDestructRadius * Def.SelfDestructRadius)
+            {
+                playerHealth.TakeDamage(Damage);
+                PlayerStatus.I?.ApplyPoison(6f);
+            }
+            Die(false);
+            despawnAt = Time.time + 0.05f; // 터져서 시체가 남지 않음
+            if (model != null) model.gameObject.SetActive(false);
         }
 
         void PlayAnim(int hash)
@@ -331,8 +408,10 @@ namespace ProfileTest
         public void ResetForPool()
         {
             Alive = false;
+            Controlled = false;
             despawnAt = -1f;
             if (agent != null && agent.enabled) agent.enabled = false;
+            if (model != null && !model.gameObject.activeSelf) model.gameObject.SetActive(true);
         }
     }
 }

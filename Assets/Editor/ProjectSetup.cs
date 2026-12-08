@@ -21,7 +21,13 @@ namespace ProfileTest.EditorTools
         public const string ScenePath = "Assets/Scenes/Main.unity";
         const string MatDir = "Assets/Resources/Materials";
         const string MonsterDir = "Assets/Resources/Monsters";
-        static readonly string[] MonsterModels = { "Zombie", "Skeleton", "Ghost", "Pumpkinhead", "Boss_Cactus", "Boss_Tiger", "Boss_Alien" };
+        static readonly string[] MonsterModels =
+        {
+            "Skeleton", "Scorpion",                 // Stage 1 황야 (+ Boss_Cactus 축소판: Cactling / MiniCactus)
+            "Zombie", "Wolf", "Boar", "Ghost",      // Stage 2 버려진 숲
+            "Crawler",                              // Stage 3 외계 행성 (+ Boss_Alien 축소판: Spiderling / AlienBrute / Brood)
+            "Boss_Cactus", "Boss_Tiger", "Boss_Alien",
+        };
 
         static ProjectSetup()
         {
@@ -161,7 +167,7 @@ namespace ProfileTest.EditorTools
         {
             var paths = new List<string>();
             foreach (var dir in new[] { "Assets/Art/Textures", "Assets/Art/Nature", "Assets/Art/Nature/Textures", "Assets/Art/Props",
-                                        "Assets/Resources/Audio", "Assets/Resources/Weapons", "Assets/Resources/Items", MonsterDir })
+                                        "Assets/Resources/Audio", "Assets/Resources/Weapons", "Assets/Resources/Items", "Assets/Resources/Cinematic", MonsterDir })
             {
                 if (!Directory.Exists(dir)) continue;
                 foreach (var f in Directory.GetFiles(dir))
@@ -351,6 +357,7 @@ namespace ProfileTest.EditorTools
                 Add("Attack", Find("attack_1", "punch", "attack_2", "attack"), new Vector3(550, 0, 0));
                 Add("Hit", Find("hit"), new Vector3(550, 80, 0));
                 Add("Death", Find("death"), new Vector3(550, 160, 0));
+                Add("Special", Find("special"), new Vector3(800, 0, 0));   // 보스 패턴 동작 (포효 / 앞발 들기 / 팔 들기)
                 EditorUtility.SetDirty(ac);
             }
             AssetDatabase.SaveAssets();

@@ -54,10 +54,16 @@ namespace ProfileTest
             to.y = 0f;
             float dist = to.magnitude;
 
+            if (Def.SelfDestruct && dist <= Def.AttackRange)
+            {
+                Explode(playerTransform.position, playerHealth);
+                return;
+            }
+
             if (attackHitAt > 0f && now >= attackHitAt)
             {
                 attackHitAt = -1f;
-                if (dist <= Def.AttackRange + 0.7f) playerHealth.TakeDamage(Def.Damage);
+                if (dist <= Def.AttackRange + 0.7f) playerHealth.TakeDamage(Damage);
             }
             if (now < hitStunUntil) return;
 

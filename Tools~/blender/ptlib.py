@@ -22,6 +22,12 @@ PALETTE = [
     ("mush_cap", (0.42, 0.18, 0.72), False), ("bone", (0.88, 0.85, 0.74), False), ("wood", (0.4, 0.27, 0.15), False),
     ("rust", (0.46, 0.25, 0.12), False), ("alien_rock", (0.3, 0.22, 0.4), False), ("gold", (0.95, 0.75, 0.2), True),
     ("white", (0.95, 0.95, 0.95), False), ("ammo_green", (0.25, 0.32, 0.18), False), ("cactus_pad", (0.36, 0.58, 0.25), False),
+    # regular monsters per stage + cinematic player bust (appended: existing UVs stay valid)
+    ("sand_shell", (0.66, 0.47, 0.24), False), ("shell_dark", (0.33, 0.21, 0.1), False), ("wolf_grey", (0.4, 0.4, 0.42), False),
+    ("wolf_dark", (0.16, 0.16, 0.18), False), ("wolf_light", (0.68, 0.66, 0.62), False), ("boar_brown", (0.34, 0.22, 0.13), False),
+    ("boar_dark", (0.15, 0.1, 0.06), False), ("crawler_shell", (0.16, 0.3, 0.27), False), ("crawler_dark", (0.06, 0.11, 0.11), False),
+    ("eye_white", (1.0, 1.0, 1.0), True), ("skin", (0.76, 0.58, 0.46), False), ("uniform", (0.22, 0.25, 0.2), False),
+    ("helmet", (0.28, 0.3, 0.25), False), ("vest", (0.15, 0.16, 0.14), False), ("glove", (0.08, 0.08, 0.08), False),
 ]
 CELL = 16
 GRID = 8
@@ -249,6 +255,13 @@ def export_fbx(path, animated=True, extra_types=()):
                              bake_anim=animated, bake_anim_use_all_actions=animated, bake_anim_use_nla_strips=False,
                              bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0,
                              mesh_smooth_type='FACE')
+
+def empty(name, loc, parent=None):
+    e = bpy.data.objects.new(name, None)
+    e.location = loc
+    bpy.context.scene.collection.objects.link(e)
+    if parent is not None: e.parent = parent
+    return e
 
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True)

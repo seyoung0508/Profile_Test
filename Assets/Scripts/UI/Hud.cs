@@ -10,7 +10,8 @@ namespace ProfileTest
     ///  - 좌측 하단: 무기 이름 / 탄약 (탄창 / 예비)
     ///  - 그 오른쪽: 체력 "89 / 100"
     ///  - 우측 하단: 무기 슬롯 1 / 2 / 3
-    ///  - 상단 중앙: 스테이지 / 보스까지 남은 시간 / 보스 체력바,  좌측 상단: 킬 수
+    ///  - 상단 중앙: 스테이지 / "남은시간 04:59" / 보스 체력바 / 보스 패턴 경고문,  좌측 상단: 킬 수
+    ///  - 상태이상: 출혈(심장 맥동 테두리) / 젖음(물방울) / 독(보라 테두리) / 스턴(섬광) + 남은 시간
     ///  - 우측 중앙: 콤보 + 버프 단계,  우측 상단: 성능 통계 + 최적화 토글 상태
     /// 최적화 후: 값이 바뀔 때만 Text 갱신 (최적화 전: Unoptimized/Hud.Legacy.cs 에서 매 프레임 문자열 생성)
     /// </summary>
@@ -21,7 +22,12 @@ namespace ProfileTest
         Font font;
         RectTransform root;
         Text weaponNameText, ammoText, hpLabelText, healthText, waveText, killsText, slotsText, msgText, perfText, optText, overlayText;
-        Text timerText, bossNameText, comboText, buffText;
+        Text timerText, bossNameText, comboText, buffText, warnText, statusText;
+        Canvas canvas;
+        RawImage heartVignette, poisonVignette, wetOverlay;
+        Image stunFlash, warnBg;
+        float warnUntil, warnStart, wetSplash, stunAlpha;
+        int cStatus = -1;
         Image vignette, overlayBg, skillTint, skillFlash, exBg, exFill, bossBg, bossFill, fade;
         float comboPunch;
         Text exLabel;
@@ -47,7 +53,7 @@ namespace ProfileTest
         void Awake()
         {
             I = this;
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = GameFont.Get();   // 한글 지원 (나눔고딕 서브셋)
             Build();
             Opt.Changed += RefreshOptText;
             RefreshOptText();
@@ -65,7 +71,7 @@ namespace ProfileTest
         {
             var canvasGo = new GameObject("HUD Canvas");
             canvasGo.transform.SetParent(transform, false);
-            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 10;
             var scaler = canvasGo.AddComponent<CanvasScaler>();
@@ -77,6 +83,13 @@ namespace ProfileTest
             vignette = MakeImage("DamageVignette", root, new Color(0.8f, 0f, 0f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             skillTint = MakeImage("SkillTint", root, new Color(0.3f, 0.8f, 1f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             skillFlash = MakeImage("SkillFlash", root, new Color(0.85f, 0.97f, 1f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            // 상태이상 화면 효과
+            var vig = StatusTextures.Vignette();
+            heartVignette = MakeRaw("BleedHeartbeat", vig, new Color(0.75f, 0f, 0.02f, 0f));
+            poisonVignette = MakeRaw("PoisonVignette", vig, new Color(0.55f, 0.1f, 0.85f, 0f));
+            wetOverlay = MakeRaw("WetDroplets", StatusTextures.Droplets(), new Color(0.75f, 0.88f, 1f, 0f));
+            stunFlash = MakeImage("StunFlash", root, new Color(1f, 1f, 1f, 0f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             // 크로스헤어
             var cross = new GameObject("Crosshair", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -135,6 +148,14 @@ namespace ProfileTest
             comboText = MakeText("Combo", root, 30, TextAnchor.MiddleRight, new Vector2(1, 0.5f), new Vector2(-40, 120), new Vector2(500, 120));
             buffText = MakeText("Buff", root, 22, TextAnchor.UpperRight, new Vector2(1, 0.5f), new Vector2(-40, 50), new Vector2(560, 90));
 
+            // 보스 패턴 경고문 (상단 중앙, 붉은 띠)
+            warnBg = MakeImage("WarningBg", root, new Color(0.4f, 0f, 0f, 0f), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -215), new Vector2(1500, 84));
+            warnText = MakeText("Warning", warnBg.rectTransform, 40, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500, 84));
+            warnBg.enabled = warnText.enabled = false;
+
+            // 상태이상 목록 (무기 이름 위)
+            statusText = MakeText("Status", root, 24, TextAnchor.LowerLeft, Vector2.zero, new Vector2(40, 158), new Vector2(900, 40));
+
             killsText = MakeText("Kills", root, 24, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(30, -24), new Vector2(600, 80));
             perfText = MakeText("Perf", root, 18, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-20, -20), new Vector2(520, 200));
             optText = MakeText("Opt", root, 17, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(-20, -200), new Vector2(520, 260));
@@ -168,6 +189,22 @@ namespace ProfileTest
             t.verticalOverflow = VerticalWrapMode.Overflow;
             go.AddComponent<Shadow>().effectDistance = new Vector2(2, -2);
             return t;
+        }
+
+        RawImage MakeRaw(string name, Texture tex, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            var rt = go.GetComponent<RectTransform>();
+            rt.SetParent(root, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.sizeDelta = Vector2.zero;
+            var img = go.AddComponent<RawImage>();
+            img.texture = tex;
+            img.color = color;
+            img.raycastTarget = false;
+            img.enabled = false;
+            return img;
         }
 
         Image MakeImage(string name, RectTransform parent, Color color, Vector2 anchorMin, Vector2 anchorMax, Vector2 pos, Vector2 size)
@@ -204,6 +241,28 @@ namespace ProfileTest
 
         public void DamageFlash() => vignetteAlpha = 0.45f;
 
+        /// <summary>보스 패턴 경고 (붉은 띠 + 경고음)</summary>
+        public void ShowWarning(string text, float seconds)
+        {
+            warnText.text = text;
+            warnStart = Time.time;
+            warnUntil = Time.time + seconds;
+            warnBg.enabled = warnText.enabled = true;
+            AudioManager.I?.Play("SFX_Warning", Vector3.zero, 0.7f, 1f, false);
+        }
+
+        /// <summary>해일에 맞았을 때: 화면이 물에 젖음</summary>
+        public void WaterSplash() => wetSplash = 1f;
+
+        /// <summary>울부짖기 스턴 순간 섬광</summary>
+        public void StunFlash() => stunAlpha = 0.6f;
+
+        /// <summary>광자포 컷신 동안 HUD 숨김</summary>
+        public void SetVisible(bool visible)
+        {
+            if (canvas != null) canvas.enabled = visible;
+        }
+
         /// <summary>스테이지 전환 페이드 (0 = 투명, 1 = 검정)</summary>
         public void SetFade(float alpha)
         {
@@ -236,6 +295,7 @@ namespace ProfileTest
 
             UpdateCrosshair();
             UpdateEffects();
+            UpdateStatusEffects();
             UpdateExGauge();
 
             if (showStats && PerfStats.I != null && !ReferenceEquals(lastPerf, PerfStats.I.Text))
@@ -286,7 +346,7 @@ namespace ProfileTest
                 {
                     weaponNameText.text = reload ? ws.CurrentGun.Def.Name + "  <color=#ffcc44>RELOADING...</color>" : ws.CurrentGun.Def.Name;
                     sb.Append(mag).Append("<size=32> / ");
-                    if (res < 0 || ws.InfiniteAmmo) sb.Append("INF"); else sb.Append(res);
+                    if (res < 0 || ws.InfiniteAmmo) sb.Append("무한"); else sb.Append(res);
                     sb.Append("</size>");
                 }
                 ammoText.text = sb.ToString();
@@ -323,7 +383,7 @@ namespace ProfileTest
                 sb.Clear();
                 if (seconds >= 0)
                 {
-                    sb.Append("<size=22>BOSS IN</size>  ");
+                    sb.Append("<size=30>남은시간</size>  ");
                     AppendClock(seconds);
                     timerText.color = seconds <= 30 ? new Color(1f, 0.4f, 0.3f) : Color.white;
                 }
@@ -380,9 +440,11 @@ namespace ProfileTest
             }
         }
 
+        /// <summary>mm:ss (04:59)</summary>
         void AppendClock(int seconds)
         {
             int m = seconds / 60, sec = seconds % 60;
+            if (m < 10) sb.Append('0');
             sb.Append(m).Append(':');
             if (sec < 10) sb.Append('0');
             sb.Append(sec);
@@ -461,7 +523,8 @@ namespace ProfileTest
         const string Controls =
             "<size=22>SURVIVE 5 MINUTES - KILL THE BOSS - CLEAR 3 STAGES\n" +
             "Kill without getting hit: every 100 COMBO = ATK / FIRE RATE / MOVE SPEED UP (resets when hit)\n" +
-            "Hearts drop from monsters (5%): +25 HP\n\n" +
+            "Hearts drop from monsters (5%): +25 HP      Monsters get stronger every minute (HP +25% / ATK +15%)\n" +
+            "Watch the red / purple ground markers: boss attacks land there\n\n" +
             "WASD move   SPACE jump   SHIFT sprint   MOUSE aim   LMB fire   R reload\n" +
             "1 rifle   2 magnum   3 grenade   G quick grenade   ESC pause\n" +
             "Q  EX SKILL: PHOTON CANNON (every 100 kills)\n\n" +
@@ -518,6 +581,99 @@ namespace ProfileTest
                 exFill.color = new Color(0.35f, 0.85f, 1f, 1f);
                 exLabel.color = Color.white;
             }
+        }
+
+        void UpdateStatusEffects()
+        {
+            var st = PlayerStatus.I;
+            float now = Time.time;
+            float dt = Time.deltaTime;
+
+            // 출혈: 심장 박동(쿵-쿵)에 맞춰 붉은 테두리가 맥동
+            float heartA = 0f;
+            if (st != null && st.Bleeding)
+            {
+                float ph = Mathf.Repeat(now - st.BleedStart, 1f);
+                float beat = Mathf.Exp(-ph * 14f) + 0.75f * Mathf.Exp(-Mathf.Max(0f, ph - 0.27f) * 14f) * (ph >= 0.27f ? 1f : 0f);
+                heartA = 0.25f + 0.6f * Mathf.Clamp01(beat);
+                float scale = 1f + 0.05f * Mathf.Clamp01(beat);
+                heartVignette.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            }
+            SetRaw(heartVignette, heartA, 0.75f, 0f, 0.02f);
+
+            // 독: 느리게 숨쉬는 보라 테두리
+            float poisonA = st != null && st.Poisoned ? (0.35f + 0.15f * Mathf.Sin(now * 2.6f)) * Mathf.Clamp01(st.PoisonLeft / 0.8f) : 0f;
+            SetRaw(poisonVignette, poisonA, 0.55f, 0.1f, 0.85f);
+
+            // 젖음: 물방울이 흘러내림 (맞은 순간 크게)
+            wetSplash = Mathf.MoveTowards(wetSplash, 0f, dt * 0.6f);
+            float wetA = st != null && st.Wet ? 0.45f * Mathf.Clamp01(st.WetLeft / 1.5f) : 0f;
+            wetA = Mathf.Max(wetA, wetSplash * 0.95f);
+            if (wetA > 0.001f)
+            {
+                var r = wetOverlay.uvRect;
+                r.y = Mathf.Repeat(r.y + dt * 0.05f, 1f);
+                wetOverlay.uvRect = r;
+            }
+            SetRaw(wetOverlay, wetA, 0.75f, 0.88f, 1f);
+
+            if (stunAlpha > 0f || stunFlash.color.a > 0f)
+            {
+                stunAlpha = Mathf.MoveTowards(stunAlpha, 0f, dt * 1.5f);
+                stunFlash.color = new Color(1f, 1f, 1f, stunAlpha);
+            }
+
+            // 경고문
+            if (warnUntil > 0f)
+            {
+                if (now >= warnUntil) { warnUntil = 0f; warnBg.enabled = warnText.enabled = false; }
+                else
+                {
+                    float t = now - warnStart;
+                    float k = Mathf.Clamp01((warnUntil - now) / 0.4f) * Mathf.Clamp01(t / 0.15f);
+                    float blink = 0.75f + 0.25f * Mathf.Sin(t * 14f);
+                    warnBg.color = new Color(0.45f, 0f, 0f, 0.7f * k);
+                    warnText.color = new Color(1f, 0.85f * blink + 0.15f, 0.3f * blink, k);
+                    float punch = 1f + 0.25f * Mathf.Exp(-t * 10f);
+                    warnBg.rectTransform.localScale = new Vector3(punch, punch, 1f);
+                }
+            }
+
+            // 상태이상 목록 (0.1초 단위로 바뀔 때만 갱신)
+            int key = 0;
+            if (st != null)
+            {
+                key = (st.Bleeding ? Mathf.CeilToInt(st.BleedLeft * 10f) : 0) * 7 + (st.Wet ? Mathf.CeilToInt(st.WetLeft * 10f) : 0) * 131 +
+                      (st.Poisoned ? Mathf.CeilToInt(st.PoisonLeft * 10f) : 0) * 3011 + (st.InWeb ? 1 : 0) + (st.IsStunned ? 2 : 0);
+            }
+            if (key != cStatus)
+            {
+                cStatus = key;
+                sb.Clear();
+                if (st != null)
+                {
+                    if (st.IsStunned) sb.Append("<color=#ffffff>[스턴]</color>  ");
+                    if (st.Bleeding) AppendStatus("#ff4433", "출혈", st.BleedLeft, "-2 HP/s");
+                    if (st.Wet) AppendStatus("#66ccff", "젖음", st.WetLeft, "이동 -30%");
+                    if (st.Poisoned) AppendStatus("#bb66ff", "독", st.PoisonLeft, "공격력 -30%");
+                    if (st.InWeb) sb.Append("<color=#e0e0ff>[거미줄] 이동 -50%</color>  ");
+                }
+                statusText.text = sb.ToString();
+            }
+        }
+
+        void AppendStatus(string color, string name, float left, string effect)
+        {
+            sb.Append("<color=").Append(color).Append(">[").Append(name).Append(' ');
+            int tenths = Mathf.CeilToInt(left * 10f);
+            sb.Append(tenths / 10).Append('.').Append(tenths % 10).Append("s] ").Append(effect).Append("</color>  ");
+        }
+
+        static void SetRaw(RawImage img, float alpha, float r, float g, float b)
+        {
+            bool on = alpha > 0.002f;
+            if (img.enabled != on) img.enabled = on;
+            if (on) img.color = new Color(r, g, b, alpha);
         }
 
         void UpdateCrosshair()

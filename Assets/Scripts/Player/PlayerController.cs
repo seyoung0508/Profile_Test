@@ -21,6 +21,7 @@ namespace ProfileTest
         public WeaponSystem Weapons { get; private set; }
         public PhotonCannon Photon { get; private set; }
         public ComboSystem Combo { get; private set; }
+        public PlayerStatus Status { get; private set; }
 
         /// <summary>EX 스킬 사용 중 이동/시점 감속 배율</summary>
         public float MoveMultiplier = 1f;
@@ -77,6 +78,8 @@ namespace ProfileTest
             Health = gameObject.AddComponent<PlayerHealth>();
             Combo = gameObject.AddComponent<ComboSystem>();
             Combo.Init(Health);
+            Status = gameObject.AddComponent<PlayerStatus>();
+            Status.Init(Health);
             Weapons = gameObject.AddComponent<WeaponSystem>();
             Weapons.Init(this);
             Photon = gameObject.AddComponent<PhotonCannon>();
@@ -86,6 +89,13 @@ namespace ProfileTest
         void OnDestroy()
         {
             if (I == this) I = null;
+        }
+
+        /// <summary>보스 공격 등으로 밀려남 (수평 속도에 더해짐)</summary>
+        public void Knockback(Vector3 velocity)
+        {
+            planar += new Vector3(velocity.x, 0f, velocity.z);
+            if (velocity.y > 0f) vy = Mathf.Max(vy, velocity.y);
         }
 
         /// <summary>스테이지 이동: CharacterController 를 잠시 끄고 위치/방향 설정</summary>
@@ -144,7 +154,7 @@ namespace ProfileTest
             float speed = input && GameInput.SprintHeld && mv.y > 0f ? sprintSpeed : walkSpeed;
             Vector3 wish = (transform.right * mv.x + transform.forward * mv.y);
             if (wish.sqrMagnitude > 1f) wish.Normalize();
-            wish *= speed * MoveMultiplier * ComboSystem.Move;   // 콤보 버프: 이동속도
+            wish *= speed * MoveMultiplier * ComboSystem.Move * PlayerStatus.MoveFactor;   // 콤보 버프 / 젖음·거미줄 감속
 
             Grounded = cc.isGrounded;
             if (Grounded && vy < 0f) vy = -2f;

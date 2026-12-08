@@ -59,11 +59,12 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 
 ### HUD
 - 화면 중앙: 크로스헤어(사격하거나 움직이면 벌어짐)와 히트마커(헤드샷은 노란색, 킬은 빨간색)
-- **좌측 하단**: 무기 이름과 **탄약 `탄창 / 예비탄`**
+- **좌측 하단**: 무기 이름과 **탄약 `50 / 무한`** (탄창 / 예비탄), 그 위에 **상태이상** `[출혈 3.2s] -2 HP/s  [젖음 4.0s] 이동 -30%`
 - **그 오른쪽**: **체력 `89 / 100`**
 - 하단 중앙: **EX 게이지** `EX PHOTON CANNON 37 / 100` (가득 차면 깜빡이며 `[Q]` 표시)
 - 우측 하단: 슬롯 `[1] 주무기 [2] 보조무기 [3] 수류탄 xN`
-- 상단 중앙: `STAGE 1 WASTELAND  ALIVE 37`, 보스까지 남은 시간 `BOSS IN 3:12`, 보스 등장 후에는 **보스 이름과 체력바**
+- 상단 중앙: `STAGE 1 WASTELAND  ALIVE 237`, **`남은시간 04:59`** (5분 제한, 0이 되면 보스 등장), 보스 등장 후에는 **보스 이름과 체력바**, 보스 패턴 **경고문**(붉은 띠)
+- 한글 표시는 `Assets/Resources/Fonts/NanumGothicBold_KR.ttf`(나눔고딕 서브셋, OFL)를 씁니다. 없으면 OS 한글 폰트로 대체합니다.
 - 좌측 상단: 킬 수, 최고 콤보
 - 우측 중앙: **콤보 숫자**와 버프 단계 `BUFF Lv.2  ATK +30%  RATE +20%  MOVE +12%`
 - 우측 상단: FPS, Main Thread ms, GC Alloc/frame, Batches/Draw Calls/SetPass, 메모리, 최적화 토글 상태
@@ -71,16 +72,17 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 ### 스테이지 진행
 | 스테이지 | 맵 | 보스 |
 |---|---|---|
-| 1 | **황야 (Wasteland)**: 갈라진 사막, 사와로/통/부채 선인장, 거대 바위, 고목, 폐차, 소 해골, 무너진 벽돌 벽, 횃불 | **SAGUAROTH, THE THORN KING**: 키 6.5m 선인장 괴물. 성난 얼굴, 가시 팔로 내려찍기 |
-| 2 | **버려진 숲 (Abandoned Forest)**: 짙은 안개, 소나무 숲, 고목, 덤불/풀, 그루터기, 무너진 통나무집, 부서진 울타리, 랜턴 | **SANGUN (산군), LORD OF THE MOUNTAIN**: 이마에 王 무늬가 있는 거대 호랑이. 빠르게 달려와 덮침 |
-| 3 | **외계 행성 (Alien Planet)**: 빛나는 균열이 있는 보라색 대지, 수정 군락, 외계 버섯, 첨탑 바위 | **XENOMATRIARCH**: 다리 8개, 눈 9개, 세로로 찢어진 이빨 입을 가진 외계 생물 |
+| 1 | **황야 (Wasteland)**: 갈라진 사막, 사와로/통/부채 선인장, 거대 바위, 고목, 폐차, 소 해골, 무너진 벽돌 벽, 횃불 | **사구아로스, 가시의 왕**: 키 6.5m 선인장 괴물 |
+| 2 | **버려진 숲 (Abandoned Forest)**: 짙은 안개, 소나무 숲, 고목, 덤불/풀, 그루터기, 무너진 통나무집, 부서진 울타리, 랜턴 | **산군 (山君), 산의 주인**: 이마에 王 무늬가 있는 거대 호랑이 |
+| 3 | **외계 행성 (Alien Planet)**: 빛나는 균열이 있는 보라색 대지, 수정 군락, 외계 버섯, 첨탑 바위 | **제노매트리아크, 거미 여왕**: 다리 8개, 눈 9개의 외계 생물 |
 
 - **스폰 곡선** (`Assets/Scripts/Stages/SpawnCurve.cs`)
-  - 스폰 속도: `r(t) = 0.4 · e^(k·t)` 마리/초. 0초에 0.4마리/초, 5분에 6마리/초입니다(15배).
-  - 동시 최대 수: 12마리에서 120마리까지 같은 지수 곡선으로 늘어납니다.
-  - 몬스터 체력도 시간과 스테이지에 따라 올라갑니다.
-  - 처음엔 띄엄띄엄 나오다가 3~4분이 지나면 급격하게 몰려옵니다.
-- **5:00**이 되면 경고와 함께 보스가 등장합니다. 보스전 중에도 잡몹은 초당 1.2마리씩 계속 나옵니다.
+  - 스테이지가 시작되면 **몬스터 150마리**가 한꺼번에 투입됩니다(Instantiate 스파이크를 줄이려고 프레임당 25마리씩 나눠 소환).
+  - 동시 최대 수: `M(t) = 150 · e^(k·t)`. 150마리에서 5분에 320마리까지 지수함수로 늘어납니다.
+  - 보충 속도: `r(t) = 3 · e^(k2·t)` 마리/초. 3마리/초에서 5분에 16마리/초가 됩니다.
+  - **1분마다 몬스터가 강해집니다**: 체력 `×(1 + 0.25·분)`, 공격력 `×(1 + 0.15·분)`. 매분 화면에 알림이 뜹니다. 스테이지가 올라가면 체력 +30%, 공격력 +20%씩 추가됩니다.
+  - 모든 몬스터는 소환되자마자 NavMesh로 **플레이어를 추적**합니다(경로 갱신은 `EnemyManager`가 프레임마다 나눠서 처리).
+- 남은시간이 **00:00**이 되면 경고와 함께 보스가 등장합니다. 보스전 중에도 잡몹은 최대 120마리까지 초당 4마리씩 계속 나옵니다.
 - 보스를 처치하면 남은 몬스터가 모두 쓰러지고, 체력이 가득 찬 뒤 6초 후 다음 스테이지로 이동합니다(페이드 전환, 탄약과 수류탄 보충).
 - 3스테이지 보스를 잡으면 `ALL STAGES CLEAR` 화면에 총 시간, 킬 수, 최고 콤보가 표시됩니다.
 
@@ -94,7 +96,7 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 
 ### 주무기: 돌격소총 고정
 - 처음부터 끝까지 돌격소총 하나를 씁니다. 무기 강화(건게임) 시스템은 제거했습니다.
-- 성능: 데미지 34, 연사 10.5발/초, 탄창 30발, 예비탄 무한(재장전은 필요), 헤드샷 2배
+- 성능: 데미지 34, 연사 10.5발/초, **탄창 50발, 예비탄 무한**(HUD `50 / 무한`, 재장전은 필요), 헤드샷 2배
 - 모델은 `Assets/Resources/Weapons/Rifle.fbx`입니다. 레드닷 조준경, 탄색 핸드가드, 곡선 탄창, 수직 손잡이가 있고 총구 위치는 `Muzzle` 노드로 지정합니다.
 
 ### 아이템 (`Assets/Scripts/Items/`)
@@ -111,11 +113,15 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 ### EX 스킬: 광자포 (PHOTON CANNON)
 적을 **100마리 처치할 때마다** 게이지가 가득 차고, **Q**로 발동합니다. 스킬 사용 중에 처치한 적은 게이지에 들어가지 않습니다.
 
-1. **차지 (0.9초)**: 런처를 꺼내 들면 총구로 푸른 입자가 빨려 들어가고, 에너지 구체가 커지며, 상승음이 나고, 화면이 푸르게 물듭니다.
-2. **발사 (3.2초)**: 화면 중앙으로 굵은 레이저 빔이 맵 끝까지 **벽과 지형을 모두 관통**해서 나갑니다.
+1. **클로즈업 컷신 (약 1.8초, 게임 일시정지)**: 치명타 연출처럼 `Time.timeScale = 0`으로 게임을 멈추고 카메라가 화면 밖 "스튜디오"의 플레이어 흉상(`Assets/Resources/Cinematic/PlayerBust.fbx`)으로 넘어갑니다.
+   - 샷 1: 총구 옆에서 총신을 따라 얼굴 쪽으로 훑으며 **총이 흰빛으로 달아오릅니다**.
+   - 샷 2: **눈 클로즈업**. 눈이 하얗게 빛나고 렌즈 플레어, 집중선, `광 자 포` 타이틀, 레터박스가 나옵니다.
+   - 화면이 하얗게 번쩍인 뒤 게임이 재개됩니다(`PhotonCinematic.cs`, 모든 연출은 unscaled time).
+2. **발사 (3.2초)**: 발사 순간 **화면이 크게 흔들리고**, 화면 중앙으로 굵은 레이저 빔이 맵 끝까지 **벽과 지형을 모두 관통**해서 나갑니다.
    - 빔 경로(반경 1.7m)의 모든 적에게 0.08초마다 60 피해(초당 약 750)를 줘서 보스도 녹입니다.
    - 드럼통은 밀려납니다. 발사 중에는 이동과 시점 회전이 느려져서 빔을 천천히 휘두르는 느낌이 납니다.
 3. **종료 (0.5초)**: 빔이 가늘어지며 사라지고 원래 무기로 돌아옵니다.
+- 벤치마크(F11) 중에는 컷신 없이 기존 0.9초 차지 연출로 발동합니다.
 
 **이펙트 구성** (외부 에셋 없이 직접 제작했고 라이선스 걱정이 없습니다)
 - 전용 가산 셰이더 `Assets/Resources/Shaders/BeamAdditive.shader`: HDR 색상 + 흐르는 에너지 노이즈
@@ -128,14 +134,52 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 - 텍스처(빔 마스크, 노이즈, 원형 도트)는 런타임에 코드로 생성합니다(`BeamTextures`)
 - 프로파일러 마커: `PT.PhotonCannon.DamageTick` (OverlapCapsuleNonAlloc)
 
-### 몬스터
-| 이름 | 특징 | 등장 |
+### 몬스터 (맵마다 컨셉 통일)
+| 스테이지 | 이름 | 모델 | 특징 |
+|---|---|---|---|
+| 1 황야 | Skeleton (해골 무법자) | Vuena 스켈레톤, 모래빛 | 빠르게 달려옴 |
+| 1 황야 | Scorpion (사막 전갈) | 직접 제작 | 빠름, 꼬리 찌르기 |
+| 1 황야 | Cactling (걸어다니는 선인장) | 보스 선인장 축소 | 1분부터, 느리고 단단함 |
+| 2 숲 | Zombie (숲의 시체) | Vuena 좀비 | 느리고 기본 체력 |
+| 2 숲 | Wolf (붉은 눈 늑대) | 직접 제작 | 15초부터, 매우 빠름 |
+| 2 숲 | Boar (멧돼지) | 직접 제작 | 1분부터, 체력 높고 강한 들이받기 |
+| 2 숲 | Ghost (원혼) | Vuena 유령 | 1분 30초부터 |
+| 3 외계 | Crawler (6족 외계 벌레) | 직접 제작 | 등에 빛나는 낭포 |
+| 3 외계 | Spiderling (어린 거미) | 보스 외계 생물 축소 | 빠름, 체력 낮음 |
+| 3 외계 | AlienBrute (성체) | 보스 외계 생물 축소 | 1분 30초부터, 체력 450 |
+
+새 일반 몬스터 4종(전갈, 늑대, 멧돼지, 크롤러)은 `Tools~/blender/build_monsters.py`로 만들었습니다(리깅, Idle/Walk/Run/Attack/Hit/Death).
+
+### 보스 패턴 (`Assets/Scripts/Bosses/BossDirector.cs`, `Hazards.cs`)
+보스는 평소에는 추적하며 근접 공격을 하고, 몇 초마다 패턴을 하나 씁니다. **빨간색 바닥 표시는 곧 공격이 떨어질 범위**, 보라색은 독 웅덩이가 생길 자리입니다. 표시 안쪽이 끝까지 차오르는 순간 발동합니다.
+
+| 보스 | 패턴 | 내용 |
 |---|---|---|
-| Zombie | 느리고 기본 체력 | 처음부터 |
-| Skeleton | 빠르게 달려옴, 체력 낮음 | 30초부터 |
-| Ghost | 떠다니고 중간 속도 | 1분 30초부터 |
-| Pumpkinhead | 크고 체력 450, 강한 공격 | 2분 30초부터 (4%) |
-| 보스 3종 | 체력 7000 / 10000 / 14000 | 각 스테이지 5:00 |
+| **산군** | 돌진 | 돌진 경로를 빨간 직사각형으로 표시한 뒤 초속 30m로 돌진합니다. 맞으면 **추가타 물어뜯기**: 체력 -50, **출혈**(초당 -2, 5초)이 걸리고 화면이 **심장처럼 맥동**하며 **심장 박동 소리**가 납니다. |
+| | 울부짖기 | `곧 산군이 크게 울부짖습니다!! 대비하세요!!` 경고 후 포효합니다. 반경 28m(빨간 원) 안에 있으면 **0.3초 스턴**과 **화면 흔들림**이 옵니다. |
+| | 앞발 치기 | 앞쪽 피격 범위를 빨간색으로 표시한 뒤 내려칩니다(-30, 밀려남). |
+| **선인장** | 가시폭탄 | 가시 10개가 순차적으로 플레이어를 향해 날아옵니다. 떨어질 바닥에 빨간 원이 먼저 표시되고, 가시 1개당 10 피해입니다. |
+| | 사막에 물을 | `선인장이 매우 화가 났습니다!! 황야에서 해일이 덮칠수도..?` 경고 후 몸에서 물이 뿜어져 나오고 해일이 플레이어 쪽으로 덮칩니다. 맞으면 체력 -30, 화면 흔들림, **화면이 물에 젖음**, **젖음**(이동속도 -30%, 6초)이 걸립니다. |
+| | 미니 선인장 소환 | 일반 몬스터 크기 분신 5마리를 소환합니다. 분신도 **가시폭탄(3개, 1개당 5)**을 쓰고 **회복 아이템을 떨어뜨리지 않습니다**. |
+| **거미 여왕** | 거미줄에선 거미만 안전하지 | 맵 전역에 거미줄 14개를 깝니다. 위에 있으면 **이동속도 -50%**입니다. |
+| | 거미 여왕 | `거미 여왕님이 자신의 새끼들을 보냅니다!! 대비하세요!!` 경고 후 **새끼 거미 100마리**(체력 1)를 보냅니다. 가까워지면 **자폭**하고(20 피해 + **독**), 쏴서 잡으면 5% 확률로 하트를 떨어뜨립니다. |
+| | 독 웅덩이 | 앞발을 높이 들었다 내려친 뒤 맵 전역에 보라색 표시를 띄우고, 그 자리에 독 웅덩이가 12초간 생깁니다. 들어가면 **독**에 걸립니다. |
+
+**상태이상** (`Assets/Scripts/Player/PlayerStatus.cs`)
+
+| 상태 | 효과 | 화면/소리 |
+|---|---|---|
+| 출혈 | 1초마다 체력 -2, 5초 후 해제 (콤보는 끊지 않음) | 심장 박동에 맞춰 맥동하는 붉은 테두리 + 심장 소리 |
+| 젖음 | 이동속도 -30% | 물방울이 흘러내리는 화면 |
+| 독 | 공격력 -30% (총, 수류탄, 광자포) | 보라색 테두리 + 헉헉거리는 소리 |
+| 스턴 | 0.3초 조작 불가 | 흰 섬광 + 이명 |
+| 거미줄 | 위에 있는 동안 이동속도 -50% | |
+
+보스와 상태이상 효과음 15종(심장 박동, 헐떡임, 해일, 물 튀김, 가시, 물어뜯기, 포효, 이명, 자폭, 거미줄, 독 기포, 경고음, 컷신 임팩트 등)은 `Tools~/gen_boss_sfx.py`로 생성했습니다. 프로파일러 마커는 `PT.Hazards.Update`입니다.
+
+| 보스 | 체력 |
+|---|---|
+| 선인장 / 산군 / 거미 여왕 | 7000 / 10000 / 14000 |
 
 ---
 
@@ -209,15 +253,18 @@ Unity 6.6(URP)용 1인칭 서바이벌 슈터입니다. **3개 스테이지(황�
 Assets/
   Scripts/Core         GameManager(스테이지 진행), Opt(토글), Pool, FxManager, AudioManager, PerfStats, GameInput
   Scripts/Stages       SpawnCurve(지수 스폰 곡선), StageDefs(스테이지/보스 목록)
-  Scripts/Player       PlayerController(이동/점프/시점), PlayerHealth, ComboSystem(콤보 버프)
+  Scripts/Player       PlayerController(이동/점프/시점), PlayerHealth, ComboSystem(콤보 버프), PlayerStatus(출혈/젖음/독/스턴/거미줄)
+  Scripts/Bosses       BossDirector(보스 3종 패턴), Hazards(바닥 경고 표시, 가시, 해일, 거미줄, 독 웅덩이)
   Scripts/Items        ItemDef, ItemDefs(드랍 테이블), ItemManager(드랍/풀링/획득)
-  Scripts/Weapons      WeaponDefs(돌격소총/매그넘), WeaponSystem(사격), Grenade, ViewModelBuilder, PhotonCannon
+  Scripts/Weapons      WeaponDefs(돌격소총/매그넘), WeaponSystem(사격), Grenade, ViewModelBuilder, PhotonCannon, PhotonCinematic(클로즈업 컷신)
   Scripts/Enemies      Enemy(AI), EnemyManager, EnemyDefs
   Scripts/World        MapProps, RenderingTuner(URP 설정)
-  Scripts/UI           Hud
+  Scripts/UI           Hud, StatusTextures(상태이상 화면 효과 텍스처)
   Scripts/Unoptimized  ← 최적화 전 코드 (PT_UNOPTIMIZED 일 때만 컴파일)
   Editor               ProjectSetup(머티리얼/애니메이터), StageBuilder(3개 맵 + NavMesh 생성), OptimizationMenu, PTImportPostprocessor
-  Resources/Monsters   몬스터 FBX 4종 (CC0) + 보스 FBX 3종 (직접 제작, 리깅/애니메이션)
+  Resources/Monsters   Vuena 몬스터 3종 (CC0) + 전갈/늑대/멧돼지/크롤러 + 보스 3종 (직접 제작, 리깅/애니메이션)
+  Resources/Cinematic  PlayerBust.fbx (광자포 컷신용 플레이어 흉상, 직접 제작)
+  Resources/Fonts      NanumGothicBold_KR.ttf (한글 HUD, OFL)
   Resources/Weapons    Rifle.fbx (직접 제작)
   Resources/Items      HeartPickup.fbx (직접 제작)
   Resources/Audio      효과음과 배경음 (직접 생성)
@@ -227,20 +274,23 @@ Assets/
   Art/Generated        스테이지 지형 메시 (Setup 시 생성)
   csc.rsp              -define:PT_UNOPTIMIZED
 Tools~/                에셋 생성 스크립트 (Unity가 무시하는 폴더)
-  blender/             build_static.py(소총/하트/소품), build_bosses.py(보스 3종), ptlib.py
+  blender/             build_static.py(소총/하트/소품), build_bosses.py(보스 3종), build_monsters.py(일반 몬스터 4종 + 흉상), ptlib.py
   gen_stage_assets.py  스테이지 바닥 텍스처, 효과음(하트 획득/콤보/보스 포효/스테이지 클리어)
+  gen_boss_sfx.py      보스 패턴/상태이상/컷신 효과음
 ```
 
 ## 6. 에셋 출처와 라이선스
-- 몬스터 모델(Zombie, Skeleton, Ghost, Pumpkinhead): **Vuena: Free Mega Starter**, CC0 1.0 (public domain).
+- 몬스터 모델(Zombie, Skeleton, Ghost): **Vuena: Free Mega Starter**, CC0 1.0 (public domain).
   https://github.com/Vuena/free-game-assets-mega-starter-cc0 (`Assets/Resources/Monsters/LICENSE_Vuena_CC0.txt`).
   원본 GLB를 Blender로 FBX 변환했습니다(`Tools~/glb_to_fbx_blender.py`).
 - 자연물(바위, 고목, 소나무, 덤불, 풀): **Quaternius, Ultimate Stylized Nature Pack**, CC0 1.0.
   Godot 래퍼 저장소(MIT) https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature 의 원본 FBX와 텍스처를 사용했습니다.
   텍스처는 1024/512로 줄였습니다(`Assets/Art/Nature/LICENSE_Quaternius_CC0.txt`).
-- **보스 3종, 돌격소총, 하트, 선인장, 수정, 외계 소품, 폐차 등**: 이 프로젝트를 위해 Blender Python 스크립트로 직접 모델링, 리깅, 애니메이션했습니다(`Tools~/blender/`).
+- **보스 3종, 일반 몬스터 4종(전갈/늑대/멧돼지/크롤러), 플레이어 흉상, 돌격소총, 하트, 선인장, 수정, 외계 소품, 폐차 등**: 이 프로젝트를 위해 Blender Python 스크립트로 직접 모델링, 리깅, 애니메이션했습니다(`Tools~/blender/`).
   - 무료 에셋을 먼저 찾아봤지만 조건(CC0, 다운로드 가능, 텍스처 포함)을 만족하는 거대 선인장 괴물, 호랑이, 다리 많은 외계 생물, 소총, 하트 모델이 없었습니다.
   - 모든 소품은 색상 팔레트 텍스처 1장과 머티리얼 1개(`M_Props`)를 공유하므로 SRP Batcher와 Static Batching에 유리합니다.
 - 텍스처와 사운드: `Tools~/gen_assets.py`, `Tools~/gen_stage_assets.py`로 절차적으로 생성한 자체 제작물입니다.
 - 보조무기(매그넘)와 광자포 모델: 코드로 기본 도형을 조립했습니다(`ViewModelBuilder.cs`, `PhotonCannon.cs`).
 - 광자포 이펙트: 자체 셰이더와 코드로 생성한 텍스처입니다. 효과음은 `Tools~/gen_photon_sfx.py`로 생성했습니다.
+- 한글 폰트: **나눔고딕 Bold** (Copyright NAVER Corp.), SIL Open Font License 1.1. 영문/KS X 1001 한글 2350자만 남기도록 fontTools로 서브셋했습니다(`Assets/Resources/Fonts/LICENSE_NanumGothic_OFL.txt`).
+- 보스 패턴 이펙트(경고 표시, 해일, 거미줄, 독 웅덩이, 물방울 화면, 집중선)는 모두 런타임에 코드로 생성한 텍스처와 메시입니다.

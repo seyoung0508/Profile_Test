@@ -81,14 +81,14 @@ namespace ProfileTest
 
         // ------------------------------------------------------------------ spawn
 
-        public Enemy Spawn(EnemyDef def, Vector3 position, float hpMultiplier)
+        public Enemy Spawn(EnemyDef def, Vector3 position, float hpMultiplier, float damageMultiplier = 1f)
         {
             if (!NavMesh.SamplePosition(position, out var hit, 6f, NavMesh.AllAreas)) return null;
             if (hit.position.y > 0.6f) return null; // 지붕/상자 위 NavMesh 섬에는 소환하지 않음
             var go = pools[def].Spawn(hit.position, Quaternion.identity);
             var e = go.GetComponent<Enemy>();
             if (!e.Initialized) e.Init(def, this);
-            e.Spawn(hit.position, hpMultiplier);
+            e.Spawn(hit.position, hpMultiplier, damageMultiplier);
             active.Add(e);
             AliveCount++;
             return e;

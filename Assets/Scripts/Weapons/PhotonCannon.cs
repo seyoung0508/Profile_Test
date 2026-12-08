@@ -7,8 +7,9 @@ namespace ProfileTest
     /// <summary>
     /// EX 스킬 "광자포 (PHOTON CANNON)".
     /// 적 100마리를 처치할 때마다 게이지가 차고 Q 로 발동한다.
-    ///  1) 차지 0.9초: 런처를 꺼내 들고 총구에 에너지가 모임(빨려드는 파티클, 커지는 구체, 상승음)
-    ///  2) 발사 3.2초: 화면을 관통하는 굵은 레이저 빔. 벽까지 모두 관통하며 경로 위의 모든 적에게 지속 피해.
+    ///  0) 컷신: 게임 일시정지 + 플레이어의 눈과 총이 흰빛으로 빛나는 클로즈업 (PhotonCinematic)
+    ///  1) (컷신이 없을 때만) 차지 0.9초: 런처를 꺼내 들고 총구에 에너지가 모임
+    ///  2) 발사 3.2초: 큰 화면 흔들림과 함께 화면을 관통하는 굵은 레이저 빔. 벽까지 모두 관통하며 경로 위의 모든 적에게 지속 피해.
     ///     코어 빔 + 노이즈가 흐르는 외곽 글로우 + 회전하는 나선 2줄 + 경로상의 라이트 + 착탄 스파크 + 화면 흔들림/FOV
     ///  3) 종료 0.5초: 빔이 가늘어지며 사라지고 원래 무기로 복귀
     /// 이펙트는 외부 에셋 없이 전용 셰이더(Resources/Shaders/BeamAdditive)와 런타임 생성 텍스처로 만든다.
@@ -31,7 +32,12 @@ namespace ProfileTest
         static readonly ProfilerMarker TickMarker = new ProfilerMarker("PT.PhotonCannon.DamageTick");
         static readonly Color Cyan = new Color(0.35f, 0.85f, 1f);
 
-        enum Phase { Idle, Charging, Firing, Ending }
+        enum Phase { Idle, Cutscene, Charging, Firing, Ending }
+
+        /// <summary>컷신 진행 중 (게임 일시정지, 조작 불가)</summary>
+        public static bool InCinematic { get; private set; }
+        public bool UseCinematic = true;
+        PhotonCinematic cinematic;
 
         public int Charge { get; private set; }
         public bool Ready => Charge >= KillsRequired;
@@ -312,16 +318,36 @@ namespace ProfileTest
         {
             if (!Ready || Active || player.Health.Dead) return false;
             Charge = 0;
-            phase = Phase.Charging;
-            phaseStart = Time.time;
             player.Weapons.SetSuppressed(true);
             player.MoveMultiplier = 0.6f;
+            if (UseCinematic && !(GameManager.I != null && GameManager.I.Benchmark))
+            {
+                phase = Phase.Cutscene;
+                StartCoroutine(RunCutscene());
+                return true;
+            }
+            phase = Phase.Charging;
+            phaseStart = Time.time;
             cannon.gameObject.SetActive(true);
             chargeFx.Play(true);
             muzzleLight.intensity = 0f;
             AudioManager.I?.Play("SFX_PhotonCharge", player.transform.position, 0.9f, 1f, false);
             Hud.I?.ShowMessage("PHOTON CANNON", 1.6f);
             return true;
+        }
+
+        System.Collections.IEnumerator RunCutscene()
+        {
+            if (cinematic == null) cinematic = gameObject.AddComponent<PhotonCinematic>();
+            InCinematic = true;
+            yield return cinematic.Play(player);
+            InCinematic = false;
+            if (player.Health.Dead) { Finish(); yield break; }
+            cannon.gameObject.SetActive(true);
+            cannon.localPosition = CannonBase;
+            cannon.localRotation = Quaternion.identity;
+            orb.localScale = Vector3.one * 0.6f;
+            BeginFire();
         }
 
         void BeginFire()
@@ -337,8 +363,9 @@ namespace ProfileTest
             player.LookMultiplier = 0.45f;
             AudioManager.I?.Play("SFX_PhotonFire", player.transform.position, 1f, 1f, false);
             if (loopSource.clip != null) { loopSource.volume = 0.8f; loopSource.Play(); }
-            player.Shake(0.5f, 0.25f);
-            Hud.I?.SkillFlash(0.6f);
+            // 발사 순간: 생동감을 위해 화면을 크게 흔듦
+            player.Shake(1.6f, 0.55f);
+            Hud.I?.SkillFlash(1f);
         }
 
         void BeginEnd()
@@ -351,6 +378,7 @@ namespace ProfileTest
         void Finish()
         {
             phase = Phase.Idle;
+            InCinematic = false;
             core.enabled = glow.enabled = spiralA.enabled = spiralB.enabled = false;
             foreach (var l in beamLights) l.enabled = false;
             loopSource.Stop();
@@ -373,6 +401,7 @@ namespace ProfileTest
                 return;
             }
 
+            if (phase == Phase.Cutscene) return; // 컷신 코루틴이 진행
             if (player.Health.Dead) { Finish(); return; }
 
             float t = Time.time - phaseStart;
@@ -401,7 +430,8 @@ namespace ProfileTest
                     cannon.localPosition = CannonBase + new Vector3(0f, 0f, -0.05f) + Random.insideUnitSphere * 0.01f;
                     cannon.localRotation = Quaternion.identity;
                     player.Cam.fieldOfView = Mathf.Lerp(player.Cam.fieldOfView, baseFov + 7f, Time.deltaTime * 8f);
-                    player.Shake(0.07f, 0.05f);
+                    // 발사 초반 0.6초는 강하게, 이후에도 계속 진동
+                    player.Shake(t < 0.6f ? 0.5f * (1f - t / 0.6f) + 0.16f : 0.16f, 0.05f);
                     Hud.I?.SkillTint(0.12f + 0.04f * Mathf.Sin(t * 30f));
 
                     if (Time.time >= nextTick)
@@ -510,7 +540,7 @@ namespace ProfileTest
                     {
                         if (!enemy.Alive || !hitThisTick.Add(enemy)) continue;
                         Vector3 p = enemy.transform.position + Vector3.up * enemy.Def.Height * enemy.Def.Scale * 0.6f;
-                        bool killed = enemy.TakeDamage(Mathf.RoundToInt(TickDamage * ComboSystem.Damage), p, dir);
+                        bool killed = enemy.TakeDamage(Mathf.RoundToInt(TickDamage * ComboSystem.Damage * PlayerStatus.DamageFactor), p, dir);
                         EmitBurst(p, killed ? 40 : 6);
                         Hud.I?.HitMarker(killed, false);
                         continue;

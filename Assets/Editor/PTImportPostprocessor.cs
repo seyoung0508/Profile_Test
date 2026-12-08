@@ -25,7 +25,7 @@ namespace ProfileTest.EditorTools
             }
         }
 
-        public override uint GetVersion() => 5;
+        public override uint GetVersion() => 6;
 
         void OnPreprocessTexture()
         {
@@ -101,7 +101,7 @@ namespace ProfileTest.EditorTools
 
         static bool IsStaticModel(string path) =>
             path.StartsWith("Assets/Art/Props/") || path.StartsWith("Assets/Art/Nature/") ||
-            path.Contains("/Resources/Weapons/") || path.Contains("/Resources/Items/");
+            path.Contains("/Resources/Weapons/") || path.Contains("/Resources/Items/") || path.Contains("/Resources/Cinematic/");
 
         void OnPreprocessModel()
         {

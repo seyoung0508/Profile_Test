@@ -256,7 +256,7 @@ namespace ProfileTest
                 if (!enemy.Alive || enemy == lastEnemy) return false;
                 lastEnemy = enemy;
                 bool head = enemy.IsHeadshot(h.point);
-                int baseDmg = Mathf.RoundToInt(def.Damage * ComboSystem.Damage);
+                int baseDmg = Mathf.RoundToInt(def.Damage * ComboSystem.Damage * PlayerStatus.DamageFactor);   // 콤보 버프 / 독(-30%)
                 int dmg = head ? baseDmg * 2 : baseDmg;
                 bool killed = enemy.TakeDamage(dmg, h.point, dir);
                 FxManager.I?.Impact(h.point, -dir, true);

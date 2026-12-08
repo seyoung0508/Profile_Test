@@ -32,7 +32,7 @@ namespace ProfileTest
     public static class WeaponDefs
     {
         public static readonly WeaponDef Rifle =
-            new WeaponDef { Name = "ASSAULT RIFLE", Shape = GunShape.Rifle, Mode = FireMode.Auto, Damage = 34, RoundsPerSecond = 10.5f, MagSize = 30, ReserveMax = -1, ReloadTime = 2.0f, Spread = 1.0f, Recoil = 0.9f, Sfx = "SFX_Rifle" };
+            new WeaponDef { Name = "ASSAULT RIFLE", Shape = GunShape.Rifle, Mode = FireMode.Auto, Damage = 34, RoundsPerSecond = 10.5f, MagSize = 50, ReserveMax = -1, ReloadTime = 2.0f, Spread = 1.0f, Recoil = 0.9f, Sfx = "SFX_Rifle" };
 
         public static readonly WeaponDef Secondary =
             new WeaponDef { Name = "MAGNUM", Shape = GunShape.Magnum, Mode = FireMode.Semi, Damage = 60, RoundsPerSecond = 3f, MagSize = 7, ReserveMax = -1, ReloadTime = 1.6f, Spread = 0.6f, Recoil = 3f, Sfx = "SFX_Pistol" };

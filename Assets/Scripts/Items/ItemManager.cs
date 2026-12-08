@@ -106,7 +106,7 @@ namespace ProfileTest
 
         void OnEnemyKilled(Enemy e)
         {
-            if (e == null || e.Def == null) return;
+            if (e == null || e.Def == null || e.Def.NoDrops) return; // 보스가 소환한 미니 선인장은 드랍 없음
             var gm = GameManager.I;
             if (gm != null && gm.Benchmark) return; // 벤치마크 조건을 일정하게
             bool boss = e.Def.IsBoss;
