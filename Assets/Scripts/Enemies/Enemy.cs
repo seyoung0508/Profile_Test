@@ -83,7 +83,7 @@ namespace ProfileTest
             agent.speed = MoveSpeedOf(def);
             agent.acceleration = 24f;
             agent.angularSpeed = 540f;
-            agent.stoppingDistance = def.AttackRange * 0.75f;
+            agent.stoppingDistance = def.IsBoss ? Mathf.Max(def.AttackRange * 0.75f, def.Reach + 1f) : def.AttackRange * 0.75f; // 커진 보스가 플레이어를 몸으로 덮지 않게
             agent.autoBraking = false;
             if (def.IsBoss) agent.avoidancePriority = 10; // 보스는 잡몹을 밀고 지나감
 

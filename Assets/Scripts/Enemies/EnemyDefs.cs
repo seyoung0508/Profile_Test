@@ -24,12 +24,15 @@ namespace ProfileTest
         // ---- 보스용
         public bool IsBoss;
         public string Title;            // 보스 체력바 이름
+        public string PlateName;        // 보스 머리 위 명찰에 쓰는 짧은 이름
         public float CorpseSeconds = 2.2f;
         public int HitReactDamage = 30; // 이 이상 피해를 받으면 Hit 모션
         public bool HitboxAlongZ;       // 네발/다리 많은 보스: 캡슐을 앞뒤로 눕힘
         public float HitboxCenterY;     // HitboxAlongZ 일 때 캡슐 중심 높이
         public float HitboxCenterZ;
         public float HitboxLength;
+        /// <summary>몸 중심에서 앞쪽 몸 끝까지 거리 (보스 패턴 판정 기준)</summary>
+        public float Reach => HitboxAlongZ ? (HitboxCenterZ + HitboxLength * 0.5f) * Scale : Radius * Scale;
 
         // ---- 특수 몬스터
         public bool NoDrops;            // 회복 아이템을 떨어뜨리지 않음 (보스가 소환한 미니 선인장)
@@ -152,29 +155,32 @@ namespace ProfileTest
 
         // ================================================================== bosses (Tools~/blender/build_bosses.py)
 
+        /// <summary>보스 크기 배율. 일반 몬스터 사이에서도 멀리서 보이도록 키 4배 (선인장 약 26m, 산군 약 15m, 거미 여왕 약 18m)</summary>
+        public const float BossScale = 4f;
+
         /// <summary>Stage 1 황야: 거대 선인장 괴물 (키 6.5m) - 가시폭탄 / 사막에 물을 / 미니 선인장 소환</summary>
         public static readonly EnemyDef BossCactus = new EnemyDef
         {
-            Name = "BossCactus", Model = "Boss_Cactus", Material = "M_Props", Title = "사구아로스, 가시의 왕",
-            Hp = 30000, Armor = 30, Xp = 200, Speed = 3.4f, Runs = false, Damage = 30, AttackRange = 4.6f, AttackCooldown = 1.9f,
-            Radius = 1.3f, Height = 6.4f, IsBoss = true, CorpseSeconds = 6f, HitReactDamage = 400,
+            Name = "BossCactus", Model = "Boss_Cactus", Material = "M_Props", Title = "사구아로스, 가시의 왕", PlateName = "사구아로스",
+            Hp = 30000, Armor = 30, Xp = 200, Speed = 3.4f, Runs = false, Damage = 30, AttackRange = 9.5f, AttackCooldown = 1.9f,
+            Scale = BossScale, Radius = 1.3f, Height = 6.4f, IsBoss = true, CorpseSeconds = 6f, HitReactDamage = 400,
         };
 
         /// <summary>Stage 2 버려진 숲: 산군(山君) - 돌진+물어뜯기 / 울부짖기 / 앞발 치기</summary>
         public static readonly EnemyDef BossTiger = new EnemyDef
         {
-            Name = "BossTiger", Model = "Boss_Tiger", Material = "M_Props", Title = "산군 (山君), 산의 주인",
-            Hp = 60000, Armor = 60, Xp = 300, Speed = 6.8f, Runs = true, Damage = 34, AttackRange = 4.8f, AttackCooldown = 1.6f,
-            Radius = 1.4f, Height = 3.8f, IsBoss = true, CorpseSeconds = 6f, HitReactDamage = 400,
+            Name = "BossTiger", Model = "Boss_Tiger", Material = "M_Props", Title = "산군 (山君), 산의 주인", PlateName = "산군",
+            Hp = 60000, Armor = 60, Xp = 300, Speed = 6.8f, Runs = true, Damage = 34, AttackRange = 19f, AttackCooldown = 1.6f,
+            Scale = BossScale, Radius = 1.4f, Height = 3.8f, IsBoss = true, CorpseSeconds = 6f, HitReactDamage = 400,
             HitboxAlongZ = true, HitboxCenterY = 2.3f, HitboxCenterZ = 0.7f, HitboxLength = 6.4f,
         };
 
         /// <summary>Stage 3 외계 행성: 거미 여왕 - 거미줄 / 새끼 100마리 / 독 웅덩이</summary>
         public static readonly EnemyDef BossAlien = new EnemyDef
         {
-            Name = "BossAlien", Model = "Boss_Alien", Material = "M_Props", Title = "제노매트리아크, 거미 여왕",
-            Hp = 100000, Armor = 100, Xp = 400, Speed = 4.6f, Runs = false, Damage = 40, AttackRange = 5.2f, AttackCooldown = 1.7f,
-            Radius = 1.8f, Height = 4.6f, IsBoss = true, CorpseSeconds = 6f, HitReactDamage = 400,
+            Name = "BossAlien", Model = "Boss_Alien", Material = "M_Props", Title = "제노매트리아크, 거미 여왕", PlateName = "제노매트리아크",
+            Hp = 100000, Armor = 100, Xp = 400, Speed = 4.6f, Runs = false, Damage = 40, AttackRange = 14f, AttackCooldown = 1.7f,
+            Scale = BossScale, Radius = 1.8f, Height = 4.6f, IsBoss = true, CorpseSeconds = 6f, HitReactDamage = 400,
             HitboxAlongZ = true, HitboxCenterY = 3.3f, HitboxCenterZ = -0.9f, HitboxLength = 6.6f,
         };
 

@@ -100,6 +100,7 @@ namespace ProfileTest
             systems.AddComponent<Hud>();
             systems.AddComponent<DamageNumbers>();
             systems.AddComponent<EnemyHealthBars>();
+            systems.AddComponent<BossNameplate>();
             systems.AddComponent<LevelUpUI>();
 
             Opt.Changed += ApplyGlobalOptimization;
@@ -305,10 +306,10 @@ namespace ProfileTest
         void SpawnBoss()
         {
             var def = Stage.Boss;
-            // 맵이 넓어졌으니 고정 위치가 아니라 플레이어 앞 약 28m 에 등장
+            // 맵이 넓어졌으니 고정 위치가 아니라 플레이어 앞 약 45m 에 등장 (크기 4배라 한눈에 보이는 거리)
             Vector3 fwd = player.transform.forward; fwd.y = 0f;
             if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
-            Vector3 p = ClampToArena(player.transform.position + fwd.normalized * 28f);
+            Vector3 p = ClampToArena(player.transform.position + fwd.normalized * 45f);
             var e = enemies.Spawn(def, p, 1f);
             if (e == null) e = enemies.Spawn(def, PickSpawnPoint(true), 1f);
             if (e == null) return; // 다음 프레임에 다시 시도

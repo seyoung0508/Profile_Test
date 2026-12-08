@@ -28,10 +28,10 @@ namespace ProfileTest
         public const float ArenaRadius = 50f; // 패턴(거미줄, 독 웅덩이)이 퍼지는 반경, 플레이어 중심
 
         // ---- 산군
-        const float ChargeWarn = 1.1f, ChargeSpeed = 30f, ChargeWidth = 4.2f;
+        const float ChargeWarn = 1.1f, ChargeSpeed = 30f, ChargeWidth = 9f;   // 보스 크기 4배에 맞춘 값
         const int ChargeDamage = 10, BiteDamage = 50;
-        const float RoarWarn = 2.6f, RoarRadius = 28f, RoarStun = 0.3f;
-        const float PawWarn = 0.85f, PawLength = 7.5f, PawWidth = 6.5f;
+        const float RoarWarn = 2.6f, RoarRadius = 42f, RoarStun = 0.3f;
+        const float PawWarn = 0.85f, PawReach = 7.5f, PawWidth = 9f;   // PawReach: 앞발 끝이 몸 앞으로 뻗는 거리
         const int PawDamage = 30;
         // ---- 선인장
         const int SpikeCount = 10, SpikeDamage = 10, MiniSpikeCount = 3, MiniSpikeDamage = 5;
@@ -120,6 +120,9 @@ namespace ProfileTest
             return d.sqrMagnitude > 0.01f ? d.normalized : boss.transform.forward;
         }
 
+        /// <summary>보스 몸 중심에서 앞쪽 몸 끝까지 (크기 4배라 패턴 거리 계산에 필요)</summary>
+        float Reach => boss != null ? boss.Def.Reach : 2f;
+
         float DistToPlayer => Player == null ? 999f : Vector3.Distance(Flat(boss.transform.position), Flat(Player.transform.position));
         static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
@@ -146,7 +149,7 @@ namespace ProfileTest
                 float now = Time.time;
                 float dist = DistToPlayer;
                 if (now >= roarReadyAt && Random.value < 0.35f) { roarReadyAt = now + 18f; yield return TigerRoar(); }
-                else if (dist < 13f && Random.value < 0.55f) yield return TigerPaw();
+                else if (dist < Reach + 8f && Random.value < 0.55f) yield return TigerPaw();
                 else yield return TigerCharge();
             }
         }
@@ -161,7 +164,7 @@ namespace ProfileTest
             Vector3 start = boss.transform.position;
             Vector3 dir = FlatDirToPlayer(start);
             boss.Face(start + dir, 0f);
-            float length = Mathf.Clamp(DistToPlayer + 8f, 14f, 36f);
+            float length = Mathf.Clamp(DistToPlayer + 8f, Reach + 6f, 60f);
             Hz.Rect(start, dir, length, ChargeWidth, ChargeWarn, Hazards.Red);
             AudioManager.I?.Play("SFX_TigerRoar", start, 0.5f, 1.35f);
             yield return Wait(ChargeWarn);
@@ -181,8 +184,8 @@ namespace ProfileTest
                 if (agent != null && agent.enabled && agent.isOnNavMesh) agent.Move(dir * step);
                 else boss.transform.position += dir * step;
                 if ((boss.transform.position - before).sqrMagnitude < step * step * 0.04f) break; // 벽에 막힘
-                Vector3 front = boss.transform.position + dir * 2.2f;
-                if (Player != null && Vector3.Distance(Flat(front), Flat(Player.transform.position)) < 2.6f)
+                Vector3 front = boss.transform.position + dir * Reach;
+                if (Player != null && Vector3.Distance(Flat(front), Flat(Player.transform.position)) < 3f)
                 {
                     hit = true;
                     break;
@@ -198,7 +201,7 @@ namespace ProfileTest
                 Player.Shake(0.6f, 0.3f);
                 boss.PlayAction(Enemy.AttackHash, 0.8f);
                 yield return Wait(0.35f);
-                if (BossAlive && Player != null && DistToPlayer < 7f)
+                if (BossAlive && Player != null && DistToPlayer < Reach + 5f)
                 {
                     Player.Health.TakeDamage(BiteDamage);
                     Player.Status.ApplyBleed();
@@ -249,15 +252,16 @@ namespace ProfileTest
             yield return FaceFor(0.3f, 400f);
             if (!BossAlive) yield break;
             Vector3 fwd = boss.transform.forward; fwd.y = 0f; fwd.Normalize();
-            Vector3 origin = boss.transform.position + fwd * 1.2f;
-            Hz.Rect(origin, fwd, PawLength, PawWidth, PawWarn, Hazards.Red);
+            Vector3 origin = boss.transform.position + fwd * (Reach * 0.6f);
+            float pawLength = Reach * 0.4f + PawReach;
+            Hz.Rect(origin, fwd, pawLength, PawWidth, PawWarn, Hazards.Red);
             yield return Wait(PawWarn - 0.35f);
             if (!BossAlive) yield break;
             boss.PlayAction(Enemy.AttackHash, 0.9f);    // Attack 클립의 타격 프레임이 약 0.35초
             AudioManager.I?.Play("SFX_PawSwipe", origin, 1f, 1f);
             yield return Wait(0.35f);
             if (!BossAlive) yield break;
-            if (Player != null && Hazards.InRect(Player.transform.position, origin, fwd, PawLength, PawWidth))
+            if (Player != null && Hazards.InRect(Player.transform.position, origin, fwd, pawLength, PawWidth))
             {
                 Player.Health.TakeDamage(PawDamage);
                 Player.Knockback(fwd * 8f + Vector3.up * 3f);
@@ -318,12 +322,12 @@ namespace ProfileTest
             boss.PlayAction(Enemy.SpecialHash, 3f);
             Hud.I?.ShowWarning("선인장이 매우 화가 났습니다!! 황야에서 해일이 덮칠수도..?", 3.2f);
             Vector3 bossPos = boss.transform.position;
-            Hz.PlayFountain(bossPos + Vector3.up * boss.Def.Height * 0.8f, 2.6f);
+            Hz.PlayFountain(bossPos + Vector3.up * boss.Def.Height * boss.Def.Scale * 0.8f, 2.6f);
             yield return FaceFor(0.6f, 200f);
             if (!BossAlive) yield break;
 
             Vector3 dir = FlatDirToPlayer(bossPos);
-            const float width = 18f, length = 75f;
+            const float width = 24f, length = 80f;
             Vector3 origin = bossPos - dir * 2f;
             Hz.Rect(origin, dir, length, width, 2f, Hazards.Red);
             boss.PlayAction(Enemy.SpecialHash, 2f);
@@ -346,7 +350,7 @@ namespace ProfileTest
             for (int i = 0; i < MiniCount && BossAlive && em != null; i++)
             {
                 float a = (i / (float)MiniCount) * Mathf.PI * 2f + Random.Range(-0.3f, 0.3f);
-                Vector3 p = boss.transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Random.Range(4f, 6.5f);
+                Vector3 p = boss.transform.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (Reach + Random.Range(2f, 4.5f));
                 var mini = em.Spawn(EnemyDefs.MiniCactus, p, 1f, 1f);
                 if (mini == null) continue;
                 minis.Add(mini);
@@ -432,7 +436,7 @@ namespace ProfileTest
                 int batch = Mathf.Min(5, BroodCount - spawned);
                 for (int i = 0; i < batch; i++)
                 {
-                    Vector2 c = Random.insideUnitCircle.normalized * Random.Range(2.5f, 7f);
+                    Vector2 c = Random.insideUnitCircle.normalized * (Reach + Random.Range(1f, 5f));
                     var e = em.Spawn(EnemyDefs.Brood, boss.transform.position + new Vector3(c.x, 0f, c.y), 1f, 1f);
                     if (e != null) broods.Add(e);
                     spawned++;
